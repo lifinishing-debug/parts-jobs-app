@@ -1,16 +1,12 @@
-# React + Vite
+# Parts & Jobs — Long Island Finishing (Companion Tool)
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React + Vite app on Vercel, data in Supabase (project `klujagzzjrtyoaxhciko`).
 
-Currently, two official plugins are available:
+- `src/App.jsx` – layout, navigation, global search, pop-up panel stack
+- `src/components/` – Jobs page, part/customer/partner panels, profit, print documents, photos
+- `src/lib/data.jsx` – loads data from Supabase and all saves/deletes
+- `supabase/migrations/` – database changes (already applied)
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Job totals are kept up to date by a database trigger on `job_parts`.
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+**Still to do:** login, and locking the database down to signed-in users.
