@@ -21,26 +21,34 @@ const check = ({ data, error }) => {
   return data
 }
 
+const CONTACT = 'contact_name, phone, email, address, city, state, zip'
+
 const DataContext = createContext(null)
 
 export function DataProvider({ children }) {
-  const [state, setState] = useState({ customers: [], vendors: [], parts: [], jobs: [], lines: [], loaded: false, error: null })
+  const [state, setState] = useState({ customers: [], vendors: [], parts: [], jobs: [], lines: [], lots: [], photos: [], pos: [], settings: {}, loaded: false, error: null })
 
   const reload = useCallback(async () => {
     try {
-      const [customers, vendors, parts, jobs, lines] = await Promise.all([
-        fetchAll('customers', 'id, name, notes, created_at'),
-        fetchAll('vendors', 'id, name, notes, created_at'),
-        fetchAll('parts', 'id, part_number, description, finish, notes, last_price, usual_partner_id, customer_id, created_at'),
+      const [customers, vendors, parts, jobs, lines, lots, photos, pos, settingsRows] = await Promise.all([
+        fetchAll('customers', `id, name, notes, ${CONTACT}, created_at`),
+        fetchAll('vendors', `id, name, notes, ${CONTACT}, created_at`),
+        fetchAll('parts', 'id, part_number, finish, notes, customer_price, vendor_price, usual_partner_id, customer_id, created_at'),
         fetchAll('jobs', 'id, job_number, customer_id, customer_po, partner_id, status, notes, customer_total, vendor_total, created_at, updated_at'),
-        fetchAll('job_parts', 'id, job_id, part_id, quantity, customer_price, vendor_price, vendor_id, finish, created_at'),
+        fetchAll('job_parts', 'id, job_id, part_id, quantity, customer_price, vendor_price, vendor_id, finish, hot, price_type, cost_type, vendor_lot_id, created_at'),
+        fetchAll('job_vendor_lots', 'id, job_id, vendor_id, amount, note, created_at'),
+        fetchAll('part_photos', 'id, part_id, storage_path, caption, is_main, created_at'),
+        fetchAll('vendor_pos', 'id, po_number, job_id, vendor_id, total, created_at'),
+        supabase.from('app_settings').select('*').limit(1).then(check),
       ])
       customers.sort((a, b) => a.name.localeCompare(b.name))
       vendors.sort((a, b) => a.name.localeCompare(b.name))
       parts.sort((a, b) => a.part_number.localeCompare(b.part_number, undefined, { numeric: true }))
+      photos.sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
+      // Older lines without their own vendor fall back to the job's old "main partner"
       const jobPartner = Object.fromEntries(jobs.map(j => [j.id, j.partner_id]))
       lines.forEach(l => { l.vid = l.vendor_id || jobPartner[l.job_id] || null })
-      setState({ customers, vendors, parts, jobs, lines, loaded: true, error: null })
+      setState({ customers, vendors, parts, jobs, lines, lots, photos, pos, settings: settingsRows[0] || {}, loaded: true, error: null })
     } catch (error) {
       setState(s => ({ ...s, loaded: true, error }))
     }
@@ -50,6 +58,14 @@ export function DataProvider({ children }) {
 
   const value = useMemo(() => {
     const byId = arr => Object.fromEntries(arr.map(x => [x.id, x]))
+    // Main photo per part: the one marked main, otherwise the first one added
+    const mainPhotoByPart = {}
+    state.photos.forEach(p => {
+      if (!p.part_id) return
+      const cur = mainPhotoByPart[p.part_id]
+      if (!cur || (p.is_main && !cur.is_main)) mainPhotoByPart[p.part_id] = p
+    })
+    const hotJobs = new Set(state.lines.filter(l => l.hot).map(l => l.job_id))
     return {
       ...state,
       reload,
@@ -57,6 +73,9 @@ export function DataProvider({ children }) {
       vendorById: byId(state.vendors),
       partById: byId(state.parts),
       jobById: byId(state.jobs),
+      lotById: byId(state.lots),
+      mainPhotoByPart,
+      hotJobs,
     }
   }, [state, reload])
 
@@ -90,6 +109,7 @@ export const api = {
   },
   async deleteVendor(id) {
     check(await supabase.from('job_parts').update({ vendor_id: null }).eq('vendor_id', id))
+    check(await supabase.from('job_vendor_lots').update({ vendor_id: null }).eq('vendor_id', id))
     check(await supabase.from('jobs').update({ partner_id: null }).eq('partner_id', id))
     check(await supabase.from('parts').update({ usual_partner_id: null }).eq('usual_partner_id', id))
     check(await supabase.from('vendors').delete().eq('id', id))
@@ -101,8 +121,7 @@ export const api = {
       ? await supabase.from('parts').update(row).eq('id', id).select().single()
       : await supabase.from('parts').insert(row).select().single())
   },
-  async deletePart(id) {
-    const photos = check(await supabase.from('part_photos').select('id, storage_path').eq('part_id', id))
+  async deletePart(id, photos) {
     for (const p of photos) await api.deletePhoto(p)
     check(await supabase.from('parts').delete().eq('id', id))
   },
@@ -118,46 +137,58 @@ export const api = {
   },
   async deleteJob(id) {
     check(await supabase.from('job_parts').delete().eq('job_id', id))
-    check(await supabase.from('part_photos').update({ job_id: null }).eq('job_id', id))
+    check(await supabase.from('job_vendor_lots').delete().eq('job_id', id))
     check(await supabase.from('jobs').delete().eq('id', id))
   },
 
-  // Job totals are recalculated by the database whenever lines change.
+  // Job totals are recalculated by the database whenever lines or vendor lots change.
+  // Job line prices never change the part's own prices.
   async addLines(jobId, lines) {
     if (!lines.length) return
     check(await supabase.from('job_parts').insert(lines.map(l => ({ ...l, job_id: jobId }))))
-    await api.rememberPrices(lines)
   },
   async updateLine(id, fields) {
     check(await supabase.from('job_parts').update(fields).eq('id', id))
-    if (fields.part_id) await api.rememberPrices([fields])
   },
   async deleteLine(id) {
     check(await supabase.from('job_parts').delete().eq('id', id))
   },
-  // Keep each part's "last price" current so new jobs start with it.
-  async rememberPrices(lines) {
-    for (const l of lines) {
-      if (l.part_id && Number(l.customer_price) > 0) {
-        await supabase.from('parts').update({ last_price: l.customer_price }).eq('id', l.part_id)
-      }
+
+  /* vendor lots: one vendor charge covering several lines of a job */
+  async saveLot(id, fields, lineIds, prevLineIds = []) {
+    const row = clean(fields)
+    const lot = check(id
+      ? await supabase.from('job_vendor_lots').update(row).eq('id', id).select().single()
+      : await supabase.from('job_vendor_lots').insert(row).select().single())
+    for (const lid of prevLineIds.filter(x => !lineIds.includes(x))) {
+      check(await supabase.from('job_parts').update({ cost_type: 'each', vendor_lot_id: null }).eq('id', lid))
     }
+    for (const lid of lineIds) {
+      check(await supabase.from('job_parts').update({ cost_type: 'group', vendor_lot_id: lot.id, vendor_id: row.vendor_id }).eq('id', lid))
+    }
+    return lot
+  },
+  async deleteLot(lot, lineIds) {
+    for (const lid of lineIds) {
+      check(await supabase.from('job_parts').update({ cost_type: 'each', vendor_lot_id: null }).eq('id', lid))
+    }
+    check(await supabase.from('job_vendor_lots').delete().eq('id', lot.id))
   },
 
-  /* photos */
-  async listPhotos({ partId, jobId, partIds }) {
-    let q = supabase.from('part_photos').select('id, part_id, job_id, storage_path, created_at').order('created_at', { ascending: false })
-    if (partId) q = q.eq('part_id', partId)
-    if (jobId && partIds?.length) q = q.or(`job_id.eq.${jobId},part_id.in.(${partIds.join(',')})`)
-    else if (jobId) q = q.eq('job_id', jobId)
-    return check(await q)
-  },
-  async uploadPhoto(file, { partId = null, jobId = null }) {
+  /* photos (parts only) */
+  async uploadPhoto(file, partId) {
     const ext = (file.name.split('.').pop() || 'jpg').toLowerCase()
-    const path = `${partId || 'job-' + jobId}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`
+    const path = `${partId}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`
     check(await supabase.storage.from(BUCKET).upload(path, file, { contentType: file.type || undefined }))
     const { data } = supabase.storage.from(BUCKET).getPublicUrl(path)
-    return check(await supabase.from('part_photos').insert({ part_id: partId, job_id: jobId, storage_path: data.publicUrl }).select().single())
+    return check(await supabase.from('part_photos').insert({ part_id: partId, storage_path: data.publicUrl }).select().single())
+  },
+  async updatePhoto(id, fields) {
+    check(await supabase.from('part_photos').update(clean(fields)).eq('id', id))
+  },
+  async setMainPhoto(partId, photoId) {
+    check(await supabase.from('part_photos').update({ is_main: false }).eq('part_id', partId))
+    check(await supabase.from('part_photos').update({ is_main: true }).eq('id', photoId))
   },
   async deletePhoto(photo) {
     const marker = `/${BUCKET}/`
@@ -167,5 +198,13 @@ export const api = {
       check(await supabase.storage.from(BUCKET).remove([path]))
     }
     check(await supabase.from('part_photos').delete().eq('id', photo.id))
+  },
+
+  /* settings and vendor POs */
+  async saveSettings(fields) {
+    check(await supabase.from('app_settings').update({ ...clean(fields), updated_at: new Date().toISOString() }).eq('id', 1))
+  },
+  async createVendorPo(fields) {
+    return check(await supabase.from('vendor_pos').insert(fields).select().single())
   },
 }

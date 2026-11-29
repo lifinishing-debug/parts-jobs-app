@@ -1,27 +1,36 @@
 import { useMemo, useState } from 'react'
-import { useData } from '../lib/data'
+import { api, useData } from '../lib/data'
+import { custAmt, vendAmt } from '../lib/calc'
 import { dateFmt, matches, money, money0, monthKey, monthLabel, pct, unit } from '../lib/format'
-import { partHistory } from '../lib/history'
-import { Empty, Icon, Stat, useUI } from './ui'
+import { partHistory, partStats } from '../lib/history'
+import { Empty, Field, HotTag, Icon, Stat, Thumb, useUI } from './ui'
 import { JobTable } from './PeoplePanels'
+
+/* vendor cost per vendor across a set of jobs (lines + vendor lots) */
+function vendorCosts(jobIds, lines, lots) {
+  const out = {}
+  lines.filter(l => jobIds.has(l.job_id) && l.vid).forEach(l => { out[l.vid] = (out[l.vid] || 0) + vendAmt(l) })
+  lots.filter(x => jobIds.has(x.job_id) && x.vendor_id).forEach(x => { out[x.vendor_id] = (out[x.vendor_id] || 0) + (Number(x.amount) || 0) })
+  return out
+}
 
 /* ---------------- Dashboard ---------------- */
 export function Dashboard() {
-  const { jobs, vendors, lines, customerById } = useData()
+  const { jobs, vendorById, lines, lots, customerById, hotJobs } = useData()
   const { openPanel, showJob } = useUI()
   const open = jobs.filter(j => j.status === 'open')
   const openVal = open.reduce((s, j) => s + (j.customer_total || 0), 0)
   const openCost = open.reduce((s, j) => s + (j.vendor_total || 0), 0)
+  const hot = open.filter(j => hotJobs.has(j.id))
   const thisMonth = monthKey(new Date())
   const mtd = jobs.filter(j => monthKey(j.created_at) === thisMonth)
   const mtdVal = mtd.reduce((s, j) => s + (j.customer_total || 0), 0)
   const mtdMargin = mtdVal - mtd.reduce((s, j) => s + (j.vendor_total || 0), 0)
-  const openIds = new Set(open.map(j => j.id))
-  const byPartner = vendors.map(v => ({
-    v, val: lines.filter(l => l.vid === v.id && openIds.has(l.job_id)).reduce((s, l) => s + l.quantity * (l.vendor_price || 0), 0),
-  })).filter(p => p.val > 0).sort((a, b) => b.val - a.val)
-  const maxP = Math.max(...byPartner.map(p => p.val), 1)
+  const costs = vendorCosts(new Set(open.map(j => j.id)), lines, lots)
+  const byVendor = Object.entries(costs).map(([id, val]) => ({ v: vendorById[id], val })).filter(x => x.v && x.val > 0).sort((a, b) => b.val - a.val)
+  const maxP = Math.max(...byVendor.map(p => p.val), 1)
   const hour = new Date().getHours()
+  const sorted = [...hot, ...open.filter(j => !hotJobs.has(j.id))]
 
   return (
     <>
@@ -31,20 +40,20 @@ export function Dashboard() {
       </div>
       <div className="kpis">
         <div className="card"><Stat k="Open jobs" v={open.length} s={money0(openVal) + ' to bill'} /></div>
-        <div className="card"><Stat k="Partner cost (open)" v={money0(openCost)} s={`across ${byPartner.length} partners`} /></div>
-        <div className="card"><Stat k="This month" v={money0(mtdVal)} s={`${mtd.length} jobs created`} /></div>
-        <div className="card"><Stat k="Margin this month" v={pct(mtdMargin, mtdVal) + '%'} color="var(--green-d)" s={money0(mtdMargin)} /></div>
+        <div className={'card' + (hot.length ? ' hotcard' : '')}><Stat k="HOT jobs" v={hot.length} s={hot.length ? hot.map(j => j.job_number).join(', ') : 'Nothing rushed'} /></div>
+        <div className="card"><Stat k="Vendor cost (open)" v={money0(openCost)} s={`across ${byVendor.length} vendors`} /></div>
+        <div className="card"><Stat k="This month" v={money0(mtdVal)} s={`${mtd.length} jobs · ${pct(mtdMargin, mtdVal)}% margin`} /></div>
       </div>
       <div className="two">
         <div className="card">
-          <div className="cardhead">Open jobs</div>
+          <div className="cardhead">Open jobs <span className="muted small" style={{ fontWeight: 400, marginLeft: 8 }}>HOT first</span></div>
           <div className="tablewrap">
             <table className="grid">
               <thead><tr><th>Job #</th><th>Customer</th><th>PO</th><th>Created</th><th className="num">Customer total</th></tr></thead>
               <tbody>
-                {open.slice(0, 12).map(j => (
-                  <tr key={j.id} className="click" onClick={() => showJob(j.id)}>
-                    <td className="link">{j.job_number}</td><td>{customerById[j.customer_id]?.name || '—'}</td><td>{j.customer_po || '—'}</td><td>{dateFmt(j.created_at)}</td><td className="num">{money(j.customer_total)}</td>
+                {sorted.slice(0, 15).map(j => (
+                  <tr key={j.id} className={'click' + (hotJobs.has(j.id) ? ' hotrow' : '')} onClick={() => showJob(j.id)}>
+                    <td className="link">{j.job_number} {hotJobs.has(j.id) && <HotTag />}</td><td>{customerById[j.customer_id]?.name || '—'}</td><td>{j.customer_po || '—'}</td><td>{dateFmt(j.created_at)}</td><td className="num">{money(j.customer_total)}</td>
                   </tr>
                 ))}
                 {!open.length && <tr><td colSpan="5"><Empty>No open jobs.</Empty></td></tr>}
@@ -53,15 +62,15 @@ export function Dashboard() {
           </div>
         </div>
         <div className="card">
-          <div className="cardhead">Open work by partner</div>
+          <div className="cardhead">Open work by vendor</div>
           <div style={{ padding: '8px 0 14px' }}>
-            {byPartner.map(p => (
+            {byVendor.map(p => (
               <div className="hbar click" key={p.v.id} onClick={() => openPanel({ type: 'vendor', id: p.v.id })}>
                 <div className="row"><span>{p.v.name}</span><b>{money0(p.val)}</b></div>
                 <div className="track"><div className="fill" style={{ width: (p.val / maxP) * 100 + '%' }} /></div>
               </div>
             ))}
-            {!byPartner.length && <Empty>No partner work on open jobs.</Empty>}
+            {!byVendor.length && <Empty>No vendor work on open jobs.</Empty>}
           </div>
         </div>
       </div>
@@ -70,17 +79,19 @@ export function Dashboard() {
 }
 
 /* ---------------- Parts ---------------- */
+const Range = ({ r }) => (r ? <><td className="num">{unit(r.last)}</td><td className="num lowhigh">{unit(r.low)}</td><td className="num lowhigh">{unit(r.high)}</td></> : <><td className="num">—</td><td className="num lowhigh">—</td><td className="num lowhigh">—</td></>)
+
 export function PartsPage() {
   const data = useData()
-  const { parts, customers, customerById, vendorById } = data
+  const { parts, customers, customerById, vendorById, mainPhotoByPart } = data
   const { openPanel } = useUI()
   const [q, setQ] = useState('')
   const [cust, setCust] = useState('')
   const rows = parts
-    .filter(p => (!cust || p.customer_id === cust) && matches(q, p.part_number, p.description, p.finish, p.notes, customerById[p.customer_id]?.name))
+    .filter(p => (!cust || p.customer_id === cust) && matches(q, p.part_number, p.finish, p.notes, customerById[p.customer_id]?.name))
     .map(p => {
       const h = partHistory(p.id, data)
-      return { p, h, last: h[0] }
+      return { p, h, s: partStats(h) }
     })
   return (
     <>
@@ -91,32 +102,36 @@ export function PartsPage() {
             <option value="">All customers</option>
             {customers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
-          <input placeholder="Search part #, description, finish" value={q} onChange={e => setQ(e.target.value)} />
+          <input placeholder="Search part #, finish, notes" value={q} onChange={e => setQ(e.target.value)} />
         </div>
         <div className="tablewrap">
-          <table className="grid">
-            <thead><tr><th>Part #</th><th>Description</th><th>Customer</th><th>Finish spec</th><th className="num">Last price</th><th className="num">Last cost</th><th>Last partner</th><th className="num">Times run</th><th>Last run</th></tr></thead>
+          <table className="grid partsgrid">
+            <thead>
+              <tr className="grouphead"><th colSpan="4"></th><th colSpan="3" className="gh">Customer price each</th><th colSpan="3" className="gh">Vendor cost each</th><th colSpan="2"></th></tr>
+              <tr><th>Part #</th><th>Customer</th><th>Finish spec</th><th>Main vendor</th><th className="num">Last</th><th className="num">Low</th><th className="num">High</th><th className="num">Last</th><th className="num">Low</th><th className="num">High</th><th className="num">Runs</th><th>Last run</th></tr>
+            </thead>
             <tbody>
-              {rows.map(({ p, h, last }) => (
+              {rows.map(({ p, h, s }) => (
                 <tr key={p.id} className="click" onClick={() => openPanel({ type: 'part', id: p.id })}>
-                  <td className="link">{p.part_number}</td><td>{p.description}</td><td>{customerById[p.customer_id]?.name || '—'}</td><td>{p.finish || '—'}</td>
-                  <td className="num">{last ? unit(last.customer_price) : p.last_price != null ? unit(p.last_price) : '—'}</td>
-                  <td className="num">{last ? unit(last.vendor_price) : '—'}</td>
-                  <td>{vendorById[last?.vid]?.name || '—'}</td>
-                  <td className="num">{new Set(h.map(l => l.job_id)).size}</td>
-                  <td>{last ? dateFmt(last.job.created_at) : '—'}</td>
+                  <td><span className="partcell"><Thumb photo={mainPhotoByPart[p.id]} size={34} /><span className="link">{p.part_number}</span></span></td>
+                  <td>{customerById[p.customer_id]?.name || '—'}</td><td>{p.finish || '—'}</td><td>{vendorById[p.usual_partner_id]?.name || '—'}</td>
+                  <Range r={s.price} />
+                  <Range r={s.cost1} />
+                  <td className="num">{s.jobs}</td>
+                  <td>{h[0] ? dateFmt(h[0].job.created_at) : '—'}</td>
                 </tr>
               ))}
-              {!rows.length && <tr><td colSpan="9"><Empty>No parts match.</Empty></td></tr>}
+              {!rows.length && <tr><td colSpan="12"><Empty>No parts match.</Empty></td></tr>}
             </tbody>
           </table>
         </div>
       </div>
+      <p className="muted small" style={{ marginTop: 10 }}>Last, low and high come from job history (per-piece prices only; lot charges are left out).</p>
     </>
   )
 }
 
-/* ---------------- Customers / Partners lists ---------------- */
+/* ---------------- Customers / Vendors lists ---------------- */
 export function CustomersPage() {
   const { customers, jobs, parts } = useData()
   const { openPanel } = useUI()
@@ -128,14 +143,14 @@ export function CustomersPage() {
         <div className="listtools"><input placeholder="Search customers" value={q} onChange={e => setQ(e.target.value)} /></div>
         <div className="tablewrap">
           <table className="grid">
-            <thead><tr><th>Customer</th><th className="num">Open jobs</th><th className="num">Open value</th><th className="num">Invoiced (all time)</th><th className="num">Parts</th><th>Last job</th></tr></thead>
+            <thead><tr><th>Customer</th><th>Contact</th><th>Phone</th><th className="num">Open jobs</th><th className="num">Open value</th><th className="num">Invoiced (all time)</th><th className="num">Parts</th><th>Last job</th></tr></thead>
             <tbody>
-              {customers.filter(c => matches(q, c.name, c.notes)).map(c => {
+              {customers.filter(c => matches(q, c.name, c.contact_name, c.notes, c.city)).map(c => {
                 const mine = jobs.filter(j => j.customer_id === c.id)
                 const op = mine.filter(j => j.status === 'open')
                 return (
                   <tr key={c.id} className="click" onClick={() => openPanel({ type: 'customer', id: c.id })}>
-                    <td className="link">{c.name}</td><td className="num">{op.length}</td>
+                    <td className="link">{c.name}</td><td>{c.contact_name || '—'}</td><td>{c.phone || '—'}</td><td className="num">{op.length}</td>
                     <td className="num">{money(op.reduce((s, j) => s + (j.customer_total || 0), 0))}</td>
                     <td className="num">{money(mine.filter(j => j.status === 'invoiced').reduce((s, j) => s + (j.customer_total || 0), 0))}</td>
                     <td className="num">{parts.filter(p => p.customer_id === c.id).length}</td>
@@ -143,7 +158,7 @@ export function CustomersPage() {
                   </tr>
                 )
               })}
-              {!customers.length && <tr><td colSpan="6"><Empty>No customers yet.</Empty></td></tr>}
+              {!customers.length && <tr><td colSpan="8"><Empty>No customers yet.</Empty></td></tr>}
             </tbody>
           </table>
         </div>
@@ -153,30 +168,30 @@ export function CustomersPage() {
 }
 
 export function VendorsPage() {
-  const { vendors, lines, jobById } = useData()
+  const { vendors, lines, lots, jobs } = useData()
   const { openPanel } = useUI()
   const [q, setQ] = useState('')
+  const openIds = new Set(jobs.filter(j => j.status === 'open').map(j => j.id))
+  const costs = vendorCosts(openIds, lines, lots)
   return (
     <>
-      <div className="pagehead"><h1>Partners</h1><div className="spacer" /><button className="btn primary" onClick={() => openPanel({ type: 'vendor-form' })}><Icon name="plus" size={16} /> New partner</button></div>
+      <div className="pagehead"><h1>Vendors</h1><div className="spacer" /><button className="btn primary" onClick={() => openPanel({ type: 'vendor-form' })}><Icon name="plus" size={16} /> New vendor</button></div>
       <div className="card">
-        <div className="listtools"><input placeholder="Search partners" value={q} onChange={e => setQ(e.target.value)} /></div>
+        <div className="listtools"><input placeholder="Search vendors" value={q} onChange={e => setQ(e.target.value)} /></div>
         <div className="tablewrap">
           <table className="grid">
-            <thead><tr><th>Partner</th><th>Notes</th><th className="num">Open jobs</th><th className="num">Cost on open jobs</th><th>Partner since</th></tr></thead>
+            <thead><tr><th>Vendor</th><th>Contact</th><th>Phone</th><th>Notes</th><th className="num">Open jobs</th><th className="num">Cost on open jobs</th></tr></thead>
             <tbody>
-              {vendors.filter(v => matches(q, v.name, v.notes)).map(v => {
-                const mine = lines.filter(l => l.vid === v.id && jobById[l.job_id]?.status === 'open')
+              {vendors.filter(v => matches(q, v.name, v.contact_name, v.notes, v.city)).map(v => {
+                const openJobs = new Set([...lines.filter(l => l.vid === v.id && openIds.has(l.job_id)).map(l => l.job_id), ...lots.filter(x => x.vendor_id === v.id && openIds.has(x.job_id)).map(x => x.job_id)])
                 return (
                   <tr key={v.id} className="click" onClick={() => openPanel({ type: 'vendor', id: v.id })}>
-                    <td className="link">{v.name}</td><td className="muted">{v.notes}</td>
-                    <td className="num">{new Set(mine.map(l => l.job_id)).size}</td>
-                    <td className="num">{money(mine.reduce((s, l) => s + l.quantity * (l.vendor_price || 0), 0))}</td>
-                    <td>{dateFmt(v.created_at)}</td>
+                    <td className="link">{v.name}</td><td>{v.contact_name || '—'}</td><td>{v.phone || '—'}</td><td className="muted clip">{v.notes}</td>
+                    <td className="num">{openJobs.size}</td><td className="num">{money(costs[v.id] || 0)}</td>
                   </tr>
                 )
               })}
-              {!vendors.length && <tr><td colSpan="5"><Empty>No partners yet.</Empty></td></tr>}
+              {!vendors.length && <tr><td colSpan="6"><Empty>No vendors yet.</Empty></td></tr>}
             </tbody>
           </table>
         </div>
@@ -187,7 +202,7 @@ export function VendorsPage() {
 
 /* ---------------- Profit ---------------- */
 export function ProfitPage() {
-  const { jobs, lines, customerById, vendorById, jobById } = useData()
+  const { jobs, lines, lots, customerById, vendorById, jobById } = useData()
   const { showJob } = useUI()
   const years = [...new Set(jobs.map(j => new Date(j.created_at).getFullYear()))].sort((a, b) => b - a)
   const [year, setYear] = useState(String(years[0] || new Date().getFullYear()))
@@ -204,9 +219,11 @@ export function ProfitPage() {
       g[key] ??= { key, label, rev: 0, cost: 0, jobIds: new Set() }
       g[key].rev += rev; g[key].cost += cost; g[key].jobIds.add(jobId)
     }
-    if (by === 'partner') {
+    if (by === 'vendor') {
       lines.filter(l => scopedIds.has(l.job_id)).forEach(l =>
-        add(l.vid || 'none', vendorById[l.vid]?.name || 'No partner', l.quantity * (l.customer_price || 0), l.quantity * (l.vendor_price || 0), l.job_id))
+        add(l.vid || 'none', vendorById[l.vid]?.name || 'No vendor', custAmt(l), vendAmt(l), l.job_id))
+      lots.filter(x => scopedIds.has(x.job_id)).forEach(x =>
+        add(x.vendor_id || 'none', vendorById[x.vendor_id]?.name || 'No vendor', 0, Number(x.amount) || 0, x.job_id))
     } else {
       scoped.forEach(j => {
         const key = by === 'month' ? monthKey(j.created_at) : j.customer_id || 'none'
@@ -216,13 +233,13 @@ export function ProfitPage() {
     }
     const arr = Object.values(g)
     return by === 'month' ? arr.sort((a, b) => b.key.localeCompare(a.key)) : arr.sort((a, b) => (b.rev - b.cost) - (a.rev - a.cost))
-  }, [by, scoped, lines]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [by, scoped, lines, lots]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const rev = groups.reduce((s, x) => s + x.rev, 0)
   const cost = groups.reduce((s, x) => s + x.cost, 0)
   const sel = groups.find(x => x.key === openKey)
   const selJobs = sel ? [...sel.jobIds].map(id => jobById[id]).filter(Boolean).sort((a, b) => new Date(b.created_at) - new Date(a.created_at)) : []
-  const best = groups.length ? groups.reduce((a, b) => (pct(b.rev - b.cost, b.rev) > pct(a.rev - a.cost, a.rev) ? b : a)) : null
+  const maxRev = Math.max(...groups.map(g => g.rev), 1)
 
   return (
     <>
@@ -238,23 +255,22 @@ export function ProfitPage() {
       </div>
       <div className="kpis">
         <div className="card"><Stat k="Billed to customers" v={money0(rev)} s={`${scoped.length} jobs`} /></div>
-        <div className="card"><Stat k="Partner cost" v={money0(cost)} /></div>
+        <div className="card"><Stat k="Vendor cost" v={money0(cost)} /></div>
         <div className="card"><Stat k="Profit" v={money0(rev - cost)} color={rev - cost >= 0 ? 'var(--green-d)' : 'var(--red)'} /></div>
-        <div className="card"><Stat k="Margin" v={pct(rev - cost, rev) + '%'} s={best && by !== 'month' ? `Best: ${best.label}` : ''} /></div>
+        <div className="card"><Stat k="Margin" v={pct(rev - cost, rev) + '%'} /></div>
       </div>
       <div className="card">
         <div className="tabs">
-          {[['month', 'By month'], ['customer', 'By customer'], ['partner', 'By partner']].map(([k, l]) => (
+          {[['month', 'By month'], ['customer', 'By customer'], ['vendor', 'By vendor']].map(([k, l]) => (
             <div key={k} className={'tab' + (by === k ? ' active' : '')} onClick={() => { setBy(k); setOpenKey(null) }}>{l}</div>
           ))}
         </div>
         <div className="tablewrap">
           <table className="grid">
-            <thead><tr><th>{by === 'month' ? 'Month' : by === 'customer' ? 'Customer' : 'Partner'}</th><th className="num">Jobs</th><th className="num">Billed</th><th className="num">Partner cost</th><th className="num">Profit</th><th className="num">Margin</th><th style={{ width: '22%' }}></th></tr></thead>
+            <thead><tr><th>{by === 'month' ? 'Month' : by === 'customer' ? 'Customer' : 'Vendor'}</th><th className="num">Jobs</th><th className="num">Billed</th><th className="num">Vendor cost</th><th className="num">Profit</th><th className="num">Margin</th><th style={{ width: '22%' }}></th></tr></thead>
             <tbody>
               {groups.map(x => {
                 const p = x.rev - x.cost
-                const maxRev = Math.max(...groups.map(g => g.rev), 1)
                 return (
                   <tr key={x.key} className={'click' + (openKey === x.key ? ' selrow' : '')} onClick={() => setOpenKey(openKey === x.key ? null : x.key)}>
                     <td className="link">{x.label}</td><td className="num">{x.jobIds.size}</td><td className="num">{money(x.rev)}</td><td className="num">{money(x.cost)}</td>
@@ -275,8 +291,45 @@ export function ProfitPage() {
           ? <div className="tablewrap"><JobTable jobs={selJobs} onOpen={showJob} /></div>
           : <Empty>Click a row above to list the jobs behind it.</Empty>}
       </div>
-      <p className="muted small" style={{ marginTop: 10 }}>Months are by the date the job was created. “By partner” splits each job by the partner on each part line (or the job’s main partner if a line has none).</p>
+      <p className="muted small" style={{ marginTop: 10 }}>Months are by the date the job was created. “By vendor” splits each job by the vendor on each part line, and counts vendor lot charges for that vendor.</p>
     </>
   )
 }
 
+/* ---------------- Settings ---------------- */
+export function SettingsPage() {
+  const { settings, reload } = useData()
+  const { toast } = useUI()
+  const keys = ['company_name', 'address', 'city', 'state', 'zip', 'phone', 'email']
+  const [f, setF] = useState(Object.fromEntries(keys.map(k => [k, settings[k] ?? ''])))
+  const [saving, setSaving] = useState(false)
+  const set = k => e => setF({ ...f, [k]: e.target.value })
+  const save = async () => {
+    setSaving(true)
+    try { await api.saveSettings(f); await reload(); toast('Settings saved') }
+    catch (e) { toast('Could not save settings: ' + e.message, 'error') }
+    setSaving(false)
+  }
+  return (
+    <>
+      <div className="pagehead"><h1>Settings</h1></div>
+      <div className="card" style={{ maxWidth: 720 }}>
+        <div className="cardhead">Company info <span className="muted small" style={{ fontWeight: 400, marginLeft: 8 }}>Prints at the top of invoices, packing lists, certificates and vendor POs</span></div>
+        <div style={{ padding: 20 }}>
+          <div className="formgrid">
+            <Field label="Company name" full><input value={f.company_name} onChange={set('company_name')} /></Field>
+            <Field label="Street address" full><input value={f.address} onChange={set('address')} /></Field>
+            <Field label="City"><input value={f.city} onChange={set('city')} /></Field>
+            <div className="formgrid" style={{ gap: 12 }}>
+              <Field label="State"><input value={f.state} onChange={set('state')} /></Field>
+              <Field label="ZIP"><input value={f.zip} onChange={set('zip')} /></Field>
+            </div>
+            <Field label="Phone"><input type="tel" value={f.phone} onChange={set('phone')} /></Field>
+            <Field label="Email"><input type="email" value={f.email} onChange={set('email')} /></Field>
+          </div>
+          <div style={{ marginTop: 18 }}><button className="btn primary" disabled={saving} onClick={save}>{saving ? 'Saving…' : 'Save settings'}</button></div>
+        </div>
+      </div>
+    </>
+  )
+}

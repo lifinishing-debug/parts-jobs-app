@@ -1,47 +1,24 @@
 import { useEffect, useMemo, useState } from 'react'
 import { api, useData } from '../lib/data'
-import { finishesFrom } from '../lib/history'
-import { dateFmt, matches, money, money0, num, pct, unit } from '../lib/format'
-import { Empty, Icon, Pill, Stat, useUI } from './ui'
-import Photos from './Photos'
-
-function MoneyBar({ jobs }) {
-  const open = jobs.filter(j => j.status === 'open')
-  const since = Date.now() - 30 * 864e5
-  const inv = jobs.filter(j => j.status === 'invoiced' && new Date(j.updated_at || j.created_at) >= since)
-  const segs = [
-    { lbl: `${open.length} open ${open.length === 1 ? 'job' : 'jobs'} to bill`, amt: open.reduce((s, j) => s + (j.customer_total || 0), 0), color: 'var(--blue)' },
-    { lbl: 'Partner cost on open jobs', amt: open.reduce((s, j) => s + (j.vendor_total || 0), 0), color: 'var(--orange)' },
-    { lbl: `${inv.length} invoiced, last 30 days`, amt: inv.reduce((s, j) => s + (j.customer_total || 0), 0), color: 'var(--green)' },
-  ]
-  const total = segs.reduce((s, x) => s + x.amt, 0) || 1
-  return (
-    <div className="card moneybar">
-      {segs.map(s => (
-        <div className="seg" key={s.lbl} style={{ flex: Math.max(s.amt / total, 0.2) }}>
-          <div className="amt">{money0(s.amt)}</div>
-          <div className="lbl">{s.lbl}</div>
-          <div className="bar" style={{ background: s.color }} />
-        </div>
-      ))}
-    </div>
-  )
-}
+import { custAmt, vendAmt } from '../lib/calc'
+import { dateFmt, matches, money, money0, pct, unit } from '../lib/format'
+import { Empty, HotTag, Icon, Pill, Stat, Thumb, useUI } from './ui'
 
 export default function JobsPage({ selectedId, setSelectedId, filter, setFilter }) {
-  const { jobs, customerById, vendorById, lines, partById } = useData()
+  const { jobs, customerById, lines, partById, hotJobs } = useData()
   const { openPanel } = useUI()
   const [q, setQ] = useState('')
 
   const list = useMemo(() => jobs.filter(j => {
-    if (filter !== 'all' && j.status !== filter) return false
+    if (filter === 'hot') { if (!(hotJobs.has(j.id) && j.status === 'open')) return false }
+    else if (filter !== 'all' && j.status !== filter) return false
     const partNums = lines.filter(l => l.job_id === j.id).map(l => partById[l.part_id]?.part_number).join(' ')
-    return matches(q, j.job_number, j.customer_po, customerById[j.customer_id]?.name, vendorById[j.partner_id]?.name, partNums, j.notes)
-  }), [jobs, filter, q, lines, partById, customerById, vendorById])
+    return matches(q, j.job_number, j.customer_po, customerById[j.customer_id]?.name, partNums, j.notes)
+  }), [jobs, filter, q, lines, partById, customerById, hotJobs])
 
-  // Pick the first job when nothing is selected (desktop only)
+  // Pick the first job when nothing is selected (wide screens only)
   useEffect(() => {
-    if (!selectedId && list.length && window.innerWidth > 900) setSelectedId(list[0].id)
+    if (!selectedId && list.length && window.innerWidth > 1300) setSelectedId(list[0].id)
   }, [selectedId, list, setSelectedId])
 
   const selected = jobs.find(j => j.id === selectedId)
@@ -52,30 +29,32 @@ export default function JobsPage({ selectedId, setSelectedId, filter, setFilter 
         <h1>Jobs</h1><div className="spacer" />
         <button className="btn primary" onClick={() => openPanel({ type: 'job-form' })}><Icon name="plus" size={16} /> New job</button>
       </div>
-      <MoneyBar jobs={jobs} />
       <div className={'split' + (selected ? ' hasdetail' : '')}>
         <div className="card listcard">
           <div className="listtools">
             <select value={filter} onChange={e => setFilter(e.target.value)}>
-              <option value="open">Open</option><option value="invoiced">Invoiced</option><option value="all">All</option>
+              <option value="open">Open</option><option value="hot">HOT (open)</option><option value="invoiced">Invoiced</option><option value="all">All</option>
             </select>
             <input placeholder="Filter by job #, PO, customer, part #" value={q} onChange={e => setQ(e.target.value)} />
           </div>
           <div className="listcount">{list.length} {list.length === 1 ? 'job' : 'jobs'}</div>
           <div className="joblist">
-            {list.map(j => (
-              <div key={j.id} className={'jobrow' + (j.id === selectedId ? ' sel' : '')} onClick={() => setSelectedId(j.id)}>
-                <div className="l">
-                  <div className="num">{j.job_number}</div>
-                  <div className="po">PO {j.customer_po || 'none'} · {dateFmt(j.created_at)}</div>
-                  <div className="cust">{customerById[j.customer_id]?.name || 'No customer'}</div>
+            {list.map(j => {
+              const hot = hotJobs.has(j.id) && j.status === 'open'
+              return (
+                <div key={j.id} className={'jobrow' + (j.id === selectedId ? ' sel' : '') + (hot ? ' hot' : '')} onClick={() => setSelectedId(j.id)}>
+                  <div className="l">
+                    <div className="num">{j.job_number} {hot && <HotTag />}</div>
+                    <div className="po">PO {j.customer_po || 'none'} · {dateFmt(j.created_at)}</div>
+                    <div className="cust">{customerById[j.customer_id]?.name || 'No customer'}</div>
+                  </div>
+                  <div className="r">
+                    <div className="money">{money0(j.customer_total)}</div>
+                    <Pill status={j.status} />
+                  </div>
                 </div>
-                <div className="r">
-                  <div className="money">{money0(j.customer_total)}</div>
-                  <Pill status={j.status} />
-                </div>
-              </div>
-            ))}
+              )
+            })}
             {!list.length && <Empty>No jobs match.</Empty>}
           </div>
         </div>
@@ -91,55 +70,40 @@ export default function JobsPage({ selectedId, setSelectedId, filter, setFilter 
 
 function JobDetail({ job, onBack }) {
   const data = useData()
-  const { customerById, vendorById, partById, lines, reload } = data
+  const { customerById, vendorById, partById, lines, lots, mainPhotoByPart, reload } = data
   const { openPanel, toast } = useUI()
   const [tab, setTab] = useState('parts')
-  const [editing, setEditing] = useState(null)
-  const [photoCount, setPhotoCount] = useState(null)
   const jobLines = lines.filter(l => l.job_id === job.id).sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
+  const jobLots = lots.filter(x => x.job_id === job.id)
+  const lotNo = Object.fromEntries(jobLots.map((x, i) => [x.id, String.fromCharCode(65 + i)]))
   const cust = customerById[job.customer_id]
-  const partner = vendorById[job.partner_id]
   const ct = job.customer_total || 0, vt = job.vendor_total || 0
   const margin = ct - vt
-  const finishes = finishesFrom(data)
+  const hasVendors = jobLines.some(l => l.vid) || jobLots.length > 0
 
-  const setStatus = async status => {
-    try { await api.setJobStatus(job.id, status); await reload(); toast(status === 'invoiced' ? 'Job marked as invoiced' : 'Job reopened') }
-    catch (e) { toast('Could not update status: ' + e.message, 'error') }
+  const run = async (fn, msg) => {
+    try { await fn(); await reload(); if (msg) toast(msg) }
+    catch (e) { toast('Something went wrong: ' + e.message, 'error') }
   }
+  const setStatus = status => run(() => api.setJobStatus(job.id, status), status === 'invoiced' ? 'Job marked as invoiced' : 'Job reopened')
   const remove = async () => {
     if (!confirm(`Delete job ${job.job_number} and its ${jobLines.length} part line(s)? This can’t be undone.`)) return
     try { await api.deleteJob(job.id); await reload(); toast('Job deleted'); onBack() }
     catch (e) { toast('Could not delete job: ' + e.message, 'error') }
   }
-  const saveLine = async () => {
-    try {
-      await api.updateLine(editing.id, {
-        part_id: editing.part_id,
-        quantity: Math.max(1, parseInt(editing.quantity) || 1),
-        customer_price: num(editing.customer_price),
-        vendor_price: num(editing.vendor_price),
-        vendor_id: editing.vendor_id || null,
-        finish: (editing.finish || '').trim() || null,
-      })
-      setEditing(null)
-      await reload()
-      toast('Line saved, totals updated')
-    } catch (e) { toast('Could not save line: ' + e.message, 'error') }
-  }
-  const removeLine = async l => {
+  const removeLine = l => {
     if (!confirm(`Remove ${partById[l.part_id]?.part_number || 'this part'} from the job?`)) return
-    try { await api.deleteLine(l.id); await reload(); toast('Line removed, totals updated') }
-    catch (e) { toast('Could not remove line: ' + e.message, 'error') }
+    run(() => api.deleteLine(l.id), 'Line removed, totals updated')
   }
-  const ed = k => e => setEditing({ ...editing, [k]: e.target.value })
+  const priceText = l => (l.price_type === 'lot' ? <>Lot <b>{money(l.customer_price)}</b></> : unit(l.customer_price))
+  const costText = l => (l.cost_type === 'group' ? <span className="lottag">Lot {lotNo[l.vendor_lot_id] || ''}</span> : l.cost_type === 'lot' ? <>Lot {money(l.vendor_price)}</> : unit(l.vendor_price))
 
   return (
     <>
       <div className="dhead">
         <button className="iconbtn backbtn" onClick={onBack} aria-label="Back to list"><Icon name="back" /></button>
         <div style={{ minWidth: 0 }}>
-          <h2>Job {job.job_number} <Pill status={job.status} /></h2>
+          <h2>Job {job.job_number} <Pill status={job.status} /> {jobLines.some(l => l.hot) && <HotTag />}</h2>
           <div className="sub">
             {cust ? <a className="link" onClick={() => openPanel({ type: 'customer', id: cust.id })}>{cust.name}</a> : 'No customer'} · PO {job.customer_po || 'none'} · Created {dateFmt(job.created_at)}
           </div>
@@ -147,6 +111,7 @@ function JobDetail({ job, onBack }) {
         <div className="acts">
           <button className="btn secondary" onClick={() => openPanel({ type: 'job-form', id: job.id })}><Icon name="edit" size={16} /> Edit</button>
           <button className="btn secondary" onClick={() => openPanel({ type: 'print', jobId: job.id })}><Icon name="print" size={16} /> Print</button>
+          <button className="btn secondary" disabled={!hasVendors} title={hasVendors ? '' : 'Set a vendor on the parts first'} onClick={() => openPanel({ type: 'vendor-po', jobId: job.id })}><Icon name="file" size={16} /> Vendor PO</button>
           {job.status === 'open'
             ? <button className="btn primary" onClick={() => setStatus('invoiced')}>Mark as invoiced</button>
             : <button className="btn secondary" onClick={() => setStatus('open')}>Reopen</button>}
@@ -155,91 +120,86 @@ function JobDetail({ job, onBack }) {
 
       <div className="stats four">
         <Stat k="Customer total" v={money(ct)} />
-        <Stat k="Partner total" v={money(vt)} />
+        <Stat k="Vendor total" v={money(vt)} />
         <Stat k="Margin" v={money(margin)} color={margin >= 0 ? 'var(--green-d)' : 'var(--red)'} />
         <Stat k="Margin %" v={pct(margin, ct) + '%'} />
       </div>
 
-      <div className="info">
-        <div><div className="k">Customer</div><div className="v">{cust?.name || '—'}</div></div>
-        <div><div className="k">Customer PO</div><div className="v">{job.customer_po || '—'}</div></div>
-        <div><div className="k">Main partner</div><div className="v">{partner ? <a className="link" onClick={() => openPanel({ type: 'vendor', id: partner.id })}>{partner.name}</a> : '—'}</div></div>
-        <div><div className="k">Created</div><div className="v">{dateFmt(job.created_at)}</div></div>
-        <div><div className="k">Last updated</div><div className="v">{dateFmt(job.updated_at)}</div></div>
-        <div><div className="k">Pieces</div><div className="v">{jobLines.reduce((s, l) => s + (l.quantity || 0), 0).toLocaleString()} on {jobLines.length} {jobLines.length === 1 ? 'line' : 'lines'}</div></div>
-      </div>
-
       <div className="tabs">
         <div className={'tab' + (tab === 'parts' ? ' active' : '')} onClick={() => setTab('parts')}>Parts ({jobLines.length})</div>
-        <div className={'tab' + (tab === 'photos' ? ' active' : '')} onClick={() => setTab('photos')}>Photos{photoCount != null ? ` (${photoCount})` : ''}</div>
-        <div className={'tab' + (tab === 'notes' ? ' active' : '')} onClick={() => setTab('notes')}>Notes{job.notes ? ' •' : ''}</div>
+        <div className={'tab' + (tab === 'notes' ? ' active' : '')} onClick={() => setTab('notes')}>Job notes{job.notes ? ' •' : ''}</div>
       </div>
 
       <div className="tabbody">
         {tab === 'parts' && (
           <>
-            <datalist id="finish-list-job">{finishes.map(f => <option key={f} value={f} />)}</datalist>
             <div className="tablewrap">
-              <table className="grid">
-                <thead><tr><th>Part #</th><th>Description</th><th>Finish</th><th className="num">Qty</th><th className="num">Price</th><th>Partner</th><th className="num">Cost</th><th className="num">Amount</th><th className="num">Margin</th><th></th></tr></thead>
+              <table className="grid jobgrid">
+                <thead><tr><th>Part #</th><th>Finish</th><th className="num">Qty</th><th className="num">Price</th><th>Vendor</th><th className="num">Cost</th><th className="num">Amount</th><th className="num">Margin</th><th></th></tr></thead>
                 <tbody>
                   {jobLines.map(l => {
                     const p = partById[l.part_id]
-                    if (editing?.id === l.id) {
-                      return (
-                        <tr key={l.id} className="editrow">
-                          <td className="link">{p?.part_number}</td>
-                          <td>{p?.description}</td>
-                          <td><input list="finish-list-job" value={editing.finish || ''} onChange={ed('finish')} /></td>
-                          <td className="num"><input type="number" min="1" inputMode="numeric" value={editing.quantity} onChange={ed('quantity')} style={{ width: 80 }} /></td>
-                          <td className="num"><input type="number" step="0.001" inputMode="decimal" value={editing.customer_price} onChange={ed('customer_price')} style={{ width: 90 }} /></td>
-                          <td><select value={editing.vendor_id || ''} onChange={ed('vendor_id')}><option value="">None</option>{data.vendors.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}</select></td>
-                          <td className="num"><input type="number" step="0.001" inputMode="decimal" value={editing.vendor_price} onChange={ed('vendor_price')} style={{ width: 90 }} /></td>
-                          <td className="num">{money((parseInt(editing.quantity) || 0) * num(editing.customer_price))}</td>
-                          <td></td>
-                          <td className="rowacts"><button className="btn primary small" onClick={saveLine}>Save</button><button className="btn secondary small" onClick={() => setEditing(null)}>Cancel</button></td>
-                        </tr>
-                      )
-                    }
-                    const amt = l.quantity * (l.customer_price || 0)
-                    const m = amt - l.quantity * (l.vendor_price || 0)
+                    const grouped = l.cost_type === 'group'
                     return (
-                      <tr key={l.id}>
-                        <td><a className="link" onClick={() => openPanel({ type: 'part', id: l.part_id })}>{p?.part_number || '(deleted part)'}</a></td>
-                        <td>{p?.description}</td>
+                      <tr key={l.id} className={'click' + (l.hot ? ' hotrow' : '')} title="Click to edit this line" onClick={() => openPanel({ type: 'edit-line', lineId: l.id })}>
+                        <td>
+                          <span className="partcell">
+                            <Thumb photo={mainPhotoByPart[l.part_id]} size={32} onClick={e => { e.stopPropagation(); openPanel({ type: 'part', id: l.part_id }) }} />
+                            <span>
+                              <a className="link" onClick={e => { e.stopPropagation(); openPanel({ type: 'part', id: l.part_id }) }}>{p?.part_number || '(deleted part)'}</a> {l.hot && <HotTag />}
+                              {p?.notes && <div className="muted small clip" title={p.notes}>{p.notes}</div>}
+                            </span>
+                          </span>
+                        </td>
                         <td>{l.finish || p?.finish || '—'}</td>
                         <td className="num">{l.quantity?.toLocaleString()}</td>
-                        <td className="num">{unit(l.customer_price)}</td>
+                        <td className="num">{priceText(l)}</td>
                         <td>{vendorById[l.vid]?.name || '—'}</td>
-                        <td className="num">{unit(l.vendor_price)}</td>
-                        <td className="num">{money(amt)}</td>
-                        <td className="num" style={{ color: m < 0 ? 'var(--red)' : undefined }}>{money(m)}</td>
-                        <td className="rowacts">
-                          <button className="iconbtn" title="Edit line" onClick={() => setEditing({ ...l, customer_price: l.customer_price ?? '', vendor_price: l.vendor_price ?? '' })}><Icon name="edit" size={16} /></button>
+                        <td className="num">{costText(l)}</td>
+                        <td className="num">{money(custAmt(l))}</td>
+                        <td className="num" style={{ color: !grouped && custAmt(l) - vendAmt(l) < 0 ? 'var(--red)' : undefined }}>{grouped ? <span className="muted">see lot</span> : money(custAmt(l) - vendAmt(l))}</td>
+                        <td className="rowacts" onClick={e => e.stopPropagation()}>
+                          <button className={'iconbtn hotbtn' + (l.hot ? ' on' : '')} title={l.hot ? 'Remove HOT' : 'Mark HOT'} onClick={() => run(() => api.updateLine(l.id, { hot: !l.hot }), l.hot ? 'No longer HOT' : 'Marked HOT')}><Icon name="flame" size={16} /></button>
                           <button className="iconbtn" title="Remove line" onClick={() => removeLine(l)}><Icon name="trash" size={16} /></button>
                         </td>
                       </tr>
                     )
                   })}
-                  {!jobLines.length && <tr><td colSpan="10"><Empty>No parts on this job yet.</Empty></td></tr>}
+                  {jobLots.map(x => {
+                    const inLot = jobLines.filter(l => l.vendor_lot_id === x.id)
+                    return (
+                      <tr key={x.id} className="lotrow click" title="Click to edit this vendor lot" onClick={() => openPanel({ type: 'vendor-lot', jobId: job.id, lotId: x.id })}>
+                        <td colSpan="4"><span className="lottag">Lot {lotNo[x.id]}</span> Vendor lot charge: {inLot.map(l => partById[l.part_id]?.part_number).join(', ') || 'no parts'}{x.note ? ` · ${x.note}` : ''}</td>
+                        <td>{vendorById[x.vendor_id]?.name || '—'}</td>
+                        <td className="num"><b>{money(x.amount)}</b></td>
+                        <td className="num">—</td>
+                        <td className="num">{money(inLot.reduce((s, l) => s + custAmt(l), 0) - (Number(x.amount) || 0))}</td>
+                        <td></td>
+                      </tr>
+                    )
+                  })}
+                  {!jobLines.length && <tr><td colSpan="9"><Empty>No parts on this job yet.</Empty></td></tr>}
                 </tbody>
-                {jobLines.length > 0 && <tfoot><tr><td colSpan="7" className="num">Totals</td><td className="num">{money(ct)}</td><td className="num">{money(margin)}</td><td></td></tr></tfoot>}
+                {jobLines.length > 0 && <tfoot><tr><td colSpan="5" className="num">Totals</td><td className="num">{money(vt)}</td><td className="num">{money(ct)}</td><td className="num">{money(margin)}</td><td></td></tr></tfoot>}
               </table>
             </div>
-            <button className="btn ghost" style={{ marginTop: 10 }} onClick={() => openPanel({ type: 'add-lines', jobId: job.id })}><Icon name="plus" size={16} /> Add parts</button>
+            <div className="belowtable">
+              <button className="btn ghost" onClick={() => openPanel({ type: 'add-lines', jobId: job.id })}><Icon name="plus" size={16} /> Add parts</button>
+              {jobLines.length > 1 && <button className="btn ghost" onClick={() => openPanel({ type: 'vendor-lot', jobId: job.id })}><Icon name="plus" size={16} /> Vendor lot (one charge for several parts)</button>}
+              <span className="muted small" style={{ alignSelf: 'center', marginLeft: 'auto' }}>Click a line to edit it</span>
+            </div>
           </>
         )}
-        <div style={{ display: tab === 'photos' ? 'block' : 'none' }}>
-          <Photos jobId={job.id} jobPartIds={[...new Set(jobLines.map(l => l.part_id))]} onCount={setPhotoCount} />
-        </div>
         {tab === 'notes' && (
           <div>
-            <div className="note" style={{ lineHeight: 1.6 }}>{job.notes || <span className="muted">No notes.</span>}</div>
-            <button className="btn ghost" style={{ marginTop: 10, paddingLeft: 0 }} onClick={() => openPanel({ type: 'job-form', id: job.id })}><Icon name="edit" size={16} /> Edit notes</button>
+            <div className="note" style={{ lineHeight: 1.6 }}>{job.notes || <span className="muted">No job notes. Part notes are on each part.</span>}</div>
+            <button className="btn ghost" style={{ marginTop: 10, paddingLeft: 0 }} onClick={() => openPanel({ type: 'job-form', id: job.id })}><Icon name="edit" size={16} /> Edit job notes</button>
           </div>
         )}
       </div>
       <div className="dfoot">
+        <span className="muted small">Last updated {dateFmt(job.updated_at)}</span>
+        <div className="spacer" />
         <button className="btn ghost danger" onClick={remove}><Icon name="trash" size={16} /> Delete job</button>
       </div>
     </>

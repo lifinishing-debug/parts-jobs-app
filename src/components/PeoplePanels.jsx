@@ -1,11 +1,27 @@
 import { useState } from 'react'
 import { api, useData } from '../lib/data'
+import { vendAmt } from '../lib/calc'
 import { dateFmt, money, money0, pct } from '../lib/format'
-import { Drawer, Empty, Field, Icon, Pill, Stat, useUI } from './ui'
+import { addressLines, Drawer, Empty, Field, HotTag, Icon, Pill, Stat, Thumb, useUI } from './ui'
 
-/* Customer: their jobs, their parts, and totals */
+function ContactBlock({ r }) {
+  const addr = addressLines(r)
+  const any = r.contact_name || r.phone || r.email || addr.length || r.notes
+  if (!any) return null
+  return (
+    <div className="info flush">
+      <div><div className="k">Contact</div><div className="v">{r.contact_name || '—'}</div></div>
+      <div><div className="k">Phone</div><div className="v">{r.phone ? <a className="link" href={'tel:' + r.phone}>{r.phone}</a> : '—'}</div></div>
+      <div><div className="k">Email</div><div className="v">{r.email ? <a className="link" href={'mailto:' + r.email}>{r.email}</a> : '—'}</div></div>
+      <div className="full"><div className="k">Address</div><div className="v">{addr.length ? addr.join(', ') : '—'}</div></div>
+      {r.notes && <div className="full"><div className="k">Notes</div><div className="v note">{r.notes}</div></div>}
+    </div>
+  )
+}
+
+/* Customer: contact info, their jobs, their parts */
 export function CustomerPanel({ id, level, onClose }) {
-  const { customerById, jobs, parts, lines, reload } = useData()
+  const { customerById, jobs, parts, lines, mainPhotoByPart, reload } = useData()
   const { openPanel, showJob, toast } = useUI()
   const [tab, setTab] = useState('jobs')
   const c = customerById[id]
@@ -39,7 +55,7 @@ export function CustomerPanel({ id, level, onClose }) {
         <Stat k="Margin (invoiced)" v={money0(billed - cost)} color="var(--green-d)" s={pct(billed - cost, billed) + '%'} />
         <Stat k="Parts on file" v={myParts.length} />
       </div>
-      {c.notes && <div className="info flush"><div className="full"><div className="k">Notes</div><div className="v note">{c.notes}</div></div></div>}
+      <ContactBlock r={c} />
       <div className="tabs flush">
         <div className={'tab' + (tab === 'jobs' ? ' active' : '')} onClick={() => setTab('jobs')}>Jobs ({mine.length})</div>
         <div className={'tab' + (tab === 'parts' ? ' active' : '')} onClick={() => setTab('parts')}>Parts ({myParts.length})</div>
@@ -48,14 +64,15 @@ export function CustomerPanel({ id, level, onClose }) {
         {tab === 'jobs' && <JobTable jobs={mine} onOpen={showJob} />}
         {tab === 'parts' && (
           <table className="grid">
-            <thead><tr><th>Part #</th><th>Description</th><th>Finish</th><th className="num">Times run</th><th>Last run</th></tr></thead>
+            <thead><tr><th>Part #</th><th>Finish</th><th className="num">Price each</th><th className="num">Times run</th><th>Last run</th></tr></thead>
             <tbody>
               {myParts.map(p => {
                 const pl = lines.filter(l => l.part_id === p.id)
                 const lastJob = pl.map(l => jobs.find(j => j.id === l.job_id)).filter(Boolean).sort((a, b) => new Date(b.created_at) - new Date(a.created_at))[0]
                 return (
                   <tr key={p.id} className="click" onClick={() => openPanel({ type: 'part', id: p.id })}>
-                    <td className="link">{p.part_number}</td><td>{p.description}</td><td>{p.finish}</td>
+                    <td><span className="partcell"><Thumb photo={mainPhotoByPart[p.id]} size={30} /><span className="link">{p.part_number}</span></span></td>
+                    <td>{p.finish || '—'}</td><td className="num">{p.customer_price != null ? money(p.customer_price) : '—'}</td>
                     <td className="num">{new Set(pl.map(l => l.job_id)).size}</td><td>{lastJob ? dateFmt(lastJob.created_at) : '—'}</td>
                   </tr>
                 )
@@ -69,34 +86,30 @@ export function CustomerPanel({ id, level, onClose }) {
   )
 }
 
-/* Partner (vendor): jobs they're on and what's owed */
+/* Vendor: contact info, jobs they're on, what's owed, POs sent */
 export function VendorPanel({ id, level, onClose }) {
-  const { vendorById, jobById, lines, partById, reload } = useData()
+  const { vendorById, jobById, lines, lots, pos, partById, reload } = useData()
   const { openPanel, showJob, toast } = useUI()
+  const [tab, setTab] = useState('jobs')
   const v = vendorById[id]
-  if (!v) return <Drawer level={level} title="Partner not found" onClose={onClose}><Empty>This partner was deleted.</Empty></Drawer>
+  if (!v) return <Drawer level={level} title="Vendor not found" onClose={onClose}><Empty>This vendor was deleted.</Empty></Drawer>
 
-  const mine = lines.filter(l => l.vid === id && jobById[l.job_id])
   const byJob = {}
-  mine.forEach(l => {
-    const j = jobById[l.job_id]
-    byJob[j.id] ??= { job: j, cost: 0, parts: [] }
-    byJob[j.id].cost += l.quantity * (l.vendor_price || 0)
-    byJob[j.id].parts.push(partById[l.part_id]?.part_number)
-  })
+  const add = (jobId) => (byJob[jobId] ??= { job: jobById[jobId], cost: 0, parts: [] })
+  lines.filter(l => l.vid === id && jobById[l.job_id]).forEach(l => { const r = add(l.job_id); r.cost += vendAmt(l); r.parts.push(partById[l.part_id]?.part_number) })
+  lots.filter(x => x.vendor_id === id && jobById[x.job_id]).forEach(x => { add(x.job_id).cost += Number(x.amount) || 0 })
   const rows = Object.values(byJob).sort((a, b) => new Date(b.job.created_at) - new Date(a.job.created_at))
   const openRows = rows.filter(r => r.job.status === 'open')
-  const owedOpen = openRows.reduce((s, r) => s + r.cost, 0)
-  const allCost = rows.reduce((s, r) => s + r.cost, 0)
+  const myPos = pos.filter(p => p.vendor_id === id)
 
   const remove = async () => {
-    if (!confirm(`Delete partner "${v.name}"? Jobs and part lines are kept, with no partner.`)) return
-    try { await api.deleteVendor(id); await reload(); toast('Partner deleted'); onClose() }
-    catch (e) { toast('Could not delete partner: ' + e.message, 'error') }
+    if (!confirm(`Delete vendor "${v.name}"? Jobs and part lines are kept, with no vendor.`)) return
+    try { await api.deleteVendor(id); await reload(); toast('Vendor deleted'); onClose() }
+    catch (e) { toast('Could not delete vendor: ' + e.message, 'error') }
   }
 
   return (
-    <Drawer level={level} wide title={v.name} subtitle={`Partner since ${dateFmt(v.created_at)}`} onClose={onClose}
+    <Drawer level={level} wide title={v.name} subtitle={`Vendor since ${dateFmt(v.created_at)}`} onClose={onClose}
       footer={<>
         <button className="btn secondary" onClick={remove}><Icon name="trash" size={16} /> Delete</button>
         <div className="spacer" />
@@ -104,40 +117,59 @@ export function VendorPanel({ id, level, onClose }) {
       </>}>
       <div className="stats four flush">
         <Stat k="Open jobs" v={openRows.length} />
-        <Stat k="Cost on open jobs" v={money0(owedOpen)} />
+        <Stat k="Cost on open jobs" v={money0(openRows.reduce((s, r) => s + r.cost, 0))} />
         <Stat k="All jobs" v={rows.length} />
-        <Stat k="Total partner cost" v={money0(allCost)} />
+        <Stat k="POs sent" v={myPos.length} />
       </div>
-      {v.notes && <div className="info flush"><div className="full"><div className="k">Notes</div><div className="v note">{v.notes}</div></div></div>}
+      <ContactBlock r={v} />
+      <div className="tabs flush">
+        <div className={'tab' + (tab === 'jobs' ? ' active' : '')} onClick={() => setTab('jobs')}>Jobs ({rows.length})</div>
+        <div className={'tab' + (tab === 'pos' ? ' active' : '')} onClick={() => setTab('pos')}>POs ({myPos.length})</div>
+      </div>
       <div className="tabbody flush">
-        <table className="grid">
-          <thead><tr><th>Job</th><th>Status</th><th>Date</th><th>Parts</th><th className="num">Partner cost</th></tr></thead>
-          <tbody>
-            {rows.map(r => (
-              <tr key={r.job.id} className="click" onClick={() => showJob(r.job.id)}>
-                <td className="link">{r.job.job_number}</td><td><Pill status={r.job.status} /></td><td>{dateFmt(r.job.created_at)}</td>
-                <td>{[...new Set(r.parts)].filter(Boolean).join(', ')}</td><td className="num">{money(r.cost)}</td>
-              </tr>
-            ))}
-            {!rows.length && <tr><td colSpan="5"><Empty>No part lines with this partner yet.</Empty></td></tr>}
-          </tbody>
-        </table>
+        {tab === 'jobs' && (
+          <table className="grid">
+            <thead><tr><th>Job</th><th>Status</th><th>Date</th><th>Parts</th><th className="num">Vendor cost</th></tr></thead>
+            <tbody>
+              {rows.map(r => (
+                <tr key={r.job.id} className="click" onClick={() => showJob(r.job.id)}>
+                  <td className="link">{r.job.job_number}</td><td><Pill status={r.job.status} /></td><td>{dateFmt(r.job.created_at)}</td>
+                  <td>{[...new Set(r.parts)].filter(Boolean).join(', ')}</td><td className="num">{money(r.cost)}</td>
+                </tr>
+              ))}
+              {!rows.length && <tr><td colSpan="5"><Empty>No work with this vendor yet.</Empty></td></tr>}
+            </tbody>
+          </table>
+        )}
+        {tab === 'pos' && (
+          <table className="grid">
+            <thead><tr><th>PO #</th><th>Date</th><th>Job</th><th className="num">Total</th></tr></thead>
+            <tbody>
+              {myPos.map(p => (
+                <tr key={p.id} className="click" onClick={() => p.job_id && openPanel({ type: 'vendor-po', jobId: p.job_id, vendorId: id, poId: p.id })}>
+                  <td className="link">{p.po_number}</td><td>{dateFmt(p.created_at)}</td><td>{jobById[p.job_id]?.job_number || '—'}</td><td className="num">{money(p.total)}</td>
+                </tr>
+              ))}
+              {!myPos.length && <tr><td colSpan="4"><Empty>No POs printed for this vendor yet.</Empty></td></tr>}
+            </tbody>
+          </table>
+        )}
       </div>
     </Drawer>
   )
 }
 
 export function JobTable({ jobs, onOpen }) {
-  const { customerById } = useData()
+  const { customerById, hotJobs } = useData()
   return (
     <table className="grid">
-      <thead><tr><th>Job</th><th>Date</th><th>Customer</th><th>PO</th><th>Status</th><th className="num">Customer</th><th className="num">Partner</th><th className="num">Margin</th></tr></thead>
+      <thead><tr><th>Job</th><th>Date</th><th>Customer</th><th>PO</th><th>Status</th><th className="num">Customer</th><th className="num">Vendor</th><th className="num">Margin</th></tr></thead>
       <tbody>
         {jobs.map(j => {
           const m = (j.customer_total || 0) - (j.vendor_total || 0)
           return (
             <tr key={j.id} className="click" onClick={() => onOpen(j.id)}>
-              <td className="link">{j.job_number}</td><td>{dateFmt(j.created_at)}</td><td>{customerById[j.customer_id]?.name || '—'}</td><td>{j.customer_po || '—'}</td>
+              <td className="link">{j.job_number} {hotJobs.has(j.id) && j.status === 'open' && <HotTag />}</td><td>{dateFmt(j.created_at)}</td><td>{customerById[j.customer_id]?.name || '—'}</td><td>{j.customer_po || '—'}</td>
               <td><Pill status={j.status} /></td><td className="num">{money(j.customer_total)}</td><td className="num">{money(j.vendor_total)}</td>
               <td className="num" style={{ color: m < 0 ? 'var(--red)' : undefined }}>{money(m)} <span className="muted small">{pct(m, j.customer_total)}%</span></td>
             </tr>
@@ -149,23 +181,24 @@ export function JobTable({ jobs, onOpen }) {
   )
 }
 
-/* Simple name + notes form, used for customers and partners */
-function NameForm({ kind, id, level, onClose, onSaved }) {
+/* Name, contact, address and notes form, used for customers and vendors */
+function ContactForm({ kind, id, level, onClose, onSaved }) {
   const isCust = kind === 'customer'
   const data = useData()
   const rec = id ? (isCust ? data.customerById : data.vendorById)[id] : null
   const list = isCust ? data.customers : data.vendors
   const { toast } = useUI()
-  const [name, setName] = useState(rec?.name ?? '')
-  const [notes, setNotes] = useState(rec?.notes ?? '')
+  const keys = ['name', 'contact_name', 'phone', 'email', 'address', 'city', 'state', 'zip', 'notes']
+  const [f, setF] = useState(Object.fromEntries(keys.map(k => [k, rec?.[k] ?? ''])))
   const [saving, setSaving] = useState(false)
-  const dupe = list.some(x => x.id !== id && x.name.trim().toLowerCase() === name.trim().toLowerCase())
-  const label = isCust ? 'customer' : 'partner'
+  const set = k => e => setF({ ...f, [k]: e.target.value })
+  const dupe = list.some(x => x.id !== id && x.name.trim().toLowerCase() === f.name.trim().toLowerCase())
+  const label = isCust ? 'customer' : 'vendor'
 
   const save = async () => {
     setSaving(true)
     try {
-      const saved = await (isCust ? api.saveCustomer : api.saveVendor)(id, { name, notes })
+      const saved = await (isCust ? api.saveCustomer : api.saveVendor)(id, f)
       await data.reload()
       toast(`${saved.name} saved`)
       onClose()
@@ -181,15 +214,25 @@ function NameForm({ kind, id, level, onClose, onSaved }) {
       footer={<>
         <button className="btn secondary" onClick={onClose}>Cancel</button>
         <div className="spacer" />
-        <button className="btn primary" disabled={!name.trim() || saving} onClick={save}>{saving ? 'Saving…' : 'Save'}</button>
+        <button className="btn primary" disabled={!f.name.trim() || saving} onClick={save}>{saving ? 'Saving…' : 'Save'}</button>
       </>}>
       <div className="formgrid">
-        <Field label="Name" required full hint={dupe ? `There’s already a ${label} with this name.` : null}><input value={name} onChange={e => setName(e.target.value)} autoFocus /></Field>
-        <Field label="Notes" full><textarea value={notes} onChange={e => setNotes(e.target.value)} placeholder={isCust ? 'Contact, address, billing notes…' : 'Turnaround, minimums, what they do…'} /></Field>
+        <Field label={isCust ? 'Company name' : 'Vendor name'} required full hint={dupe ? `There’s already a ${label} with this name.` : null}><input value={f.name} onChange={set('name')} autoFocus /></Field>
+        <Field label="Contact name"><input value={f.contact_name} onChange={set('contact_name')} /></Field>
+        <Field label="Phone"><input type="tel" value={f.phone} onChange={set('phone')} /></Field>
+        <Field label="Email" full><input type="email" value={f.email} onChange={set('email')} /></Field>
+        <Field label="Street address" full><input value={f.address} onChange={set('address')} /></Field>
+        <Field label="City"><input value={f.city} onChange={set('city')} /></Field>
+        <div className="formgrid" style={{ gap: 12 }}>
+          <Field label="State"><input value={f.state} onChange={set('state')} maxLength={20} /></Field>
+          <Field label="ZIP"><input value={f.zip} onChange={set('zip')} inputMode="numeric" /></Field>
+        </div>
+        <Field label="Notes" full><textarea value={f.notes} onChange={set('notes')} placeholder={isCust ? 'Billing notes, receiving hours…' : 'Turnaround, minimums, what they do…'} /></Field>
       </div>
+      <p className="muted small">{isCust ? 'This address prints on invoices and packing lists.' : 'This address and contact print on vendor POs.'}</p>
     </Drawer>
   )
 }
 
-export const CustomerForm = props => <NameForm kind="customer" {...props} />
-export const VendorForm = props => <NameForm kind="vendor" {...props} />
+export const CustomerForm = props => <ContactForm kind="customer" {...props} />
+export const VendorForm = props => <ContactForm kind="vendor" {...props} />

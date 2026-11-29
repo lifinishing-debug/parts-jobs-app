@@ -1,9 +1,13 @@
 import { useData } from '../lib/data'
 import { lineDefaults, finishesFrom } from '../lib/history'
+import { custAmt, vendAmt } from '../lib/calc'
 import { money, num } from '../lib/format'
-import { Icon, useUI } from './ui'
+import { FinishInput, Icon, PriceInput, Thumb, useUI } from './ui'
 
-export const blankLine = () => ({ key: Math.random().toString(36).slice(2), part_id: '', quantity: '1', customer_price: '', vendor_price: '', vendor_id: '', finish: '' })
+export const blankLine = () => ({
+  key: Math.random().toString(36).slice(2), part_id: '', quantity: '1', finish: '', hot: false,
+  price_type: 'each', customer_price: '', vendor_id: '', cost_type: 'each', vendor_price: '',
+})
 
 export const toRow = l => ({
   part_id: l.part_id,
@@ -12,15 +16,20 @@ export const toRow = l => ({
   vendor_price: num(l.vendor_price),
   vendor_id: l.vendor_id || null,
   finish: (l.finish || '').trim() || null,
+  hot: !!l.hot,
+  price_type: l.price_type || 'each',
+  cost_type: l.cost_type === 'lot' ? 'lot' : 'each',
 })
+
+const str = v => (v === '' || v === null || v === undefined ? '' : String(v))
 
 /*
   Editable part lines used on the New Job panel and the "Add parts" panel.
-  Parts for the chosen customer are listed first. Picking a part fills in its last prices, vendor and finish.
+  The chosen customer's parts are listed first. Picking a part fills in its prices, main vendor and finish.
 */
-export default function LineEditor({ lines, setLines, customerId, partnerId }) {
+export default function LineEditor({ lines, setLines, customerId }) {
   const data = useData()
-  const { parts, vendors, partById } = data
+  const { parts, vendors, partById, mainPhotoByPart } = data
   const { openPanel } = useUI()
   const finishes = finishesFrom(data)
 
@@ -28,54 +37,65 @@ export default function LineEditor({ lines, setLines, customerId, partnerId }) {
   const others = parts.filter(p => !customerId || p.customer_id !== customerId)
 
   const update = (key, patch) => setLines(ls => ls.map(l => (l.key === key ? { ...l, ...patch } : l)))
-  const pickPart = (key, partId) => {
-    const d = lineDefaults(partById[partId], data, partnerId)
-    update(key, { part_id: partId, ...d, customer_price: d.customer_price === '' ? '' : String(d.customer_price), vendor_price: d.vendor_price === '' ? '' : String(d.vendor_price) })
+  const pickPart = (key, partId, part) => {
+    const d = lineDefaults(part || partById[partId], data)
+    update(key, { part_id: partId, finish: d.finish, vendor_id: d.vendor_id, customer_price: str(d.customer_price), vendor_price: str(d.vendor_price) })
   }
-  const newPart = key =>
-    openPanel({ type: 'part-form', customerId, onSaved: p => pickPart(key, p.id) })
+  const newPart = key => openPanel({ type: 'part-form', customerId, onSaved: p => pickPart(key, p.id, p) })
 
-  const custTotal = lines.reduce((s, l) => s + (parseInt(l.quantity) || 0) * num(l.customer_price), 0)
-  const vendTotal = lines.reduce((s, l) => s + (parseInt(l.quantity) || 0) * num(l.vendor_price), 0)
+  const rows = lines.map(l => ({ ...l, quantity: parseInt(l.quantity) || 0 }))
+  const custTotal = rows.reduce((s, l) => s + custAmt(l), 0)
+  const vendTotal = rows.reduce((s, l) => s + vendAmt(l), 0)
 
   return (
     <div className="lineeditor">
-      <datalist id="finish-list">{finishes.map(f => <option key={f} value={f} />)}</datalist>
       {lines.map((l, i) => (
-        <div className="lerow" key={l.key}>
+        <div className={'lerow' + (l.hot ? ' hot' : '')} key={l.key}>
           <div className="lenum">{i + 1}</div>
           <div className="legrid">
             <div className="field span2">
               <label>Part</label>
-              <div style={{ display: 'flex', gap: 6 }}>
-                <select value={l.part_id} onChange={e => (e.target.value === '__new' ? newPart(l.key) : pickPart(l.key, e.target.value))} style={{ flex: 1 }}>
+              <div className="partpick">
+                <Thumb photo={mainPhotoByPart[l.part_id]} size={38} />
+                <select value={l.part_id} onChange={e => (e.target.value === '__new' ? newPart(l.key) : pickPart(l.key, e.target.value))}>
                   <option value="">Choose a part</option>
-                  {mine.length > 0 && <optgroup label="This customer's parts">{mine.map(p => <option key={p.id} value={p.id}>{p.part_number}{p.description ? ' · ' + p.description : ''}</option>)}</optgroup>}
-                  <optgroup label={mine.length ? 'Other parts' : 'All parts'}>{others.map(p => <option key={p.id} value={p.id}>{p.part_number}{p.description ? ' · ' + p.description : ''}</option>)}</optgroup>
+                  {mine.length > 0 && <optgroup label="This customer’s parts">{mine.map(p => <option key={p.id} value={p.id}>{p.part_number}{p.finish ? ' · ' + p.finish : ''}</option>)}</optgroup>}
+                  <optgroup label={mine.length ? 'Other parts' : 'All parts'}>{others.map(p => <option key={p.id} value={p.id}>{p.part_number}{p.finish ? ' · ' + p.finish : ''}</option>)}</optgroup>
                   <option value="__new">+ New part…</option>
                 </select>
               </div>
             </div>
-            <div className="field"><label>Qty</label><input type="number" min="1" inputMode="numeric" value={l.quantity} onChange={e => update(l.key, { quantity: e.target.value })} /></div>
-            <div className="field"><label>Finish</label><input list="finish-list" value={l.finish} onChange={e => update(l.key, { finish: e.target.value })} placeholder="e.g. Black anodize" /></div>
-            <div className="field"><label>Price each</label><input type="number" step="0.001" inputMode="decimal" value={l.customer_price} onChange={e => update(l.key, { customer_price: e.target.value })} placeholder="0.00" /></div>
-            <div className="field"><label>Partner</label>
+            <div className="field"><label>Qty (pieces)</label><input type="number" min="1" inputMode="numeric" value={l.quantity} onChange={e => update(l.key, { quantity: e.target.value })} /></div>
+            <div className="field"><label>Rush</label>
+              <label className={'hotcheck' + (l.hot ? ' on' : '')}><input type="checkbox" checked={!!l.hot} onChange={e => update(l.key, { hot: e.target.checked })} /> <Icon name="flame" size={14} /> HOT</label>
+            </div>
+            <div className="field span2"><label>Finish</label><FinishInput value={l.finish} options={finishes} onChange={v => update(l.key, { finish: v })} /></div>
+            <div className="field span2"><label>Customer price</label>
+              <PriceInput type={l.price_type} onType={v => update(l.key, { price_type: v })} value={l.customer_price} onValue={v => update(l.key, { customer_price: v })} />
+            </div>
+            <div className="field span2"><label>Vendor</label>
               <select value={l.vendor_id} onChange={e => update(l.key, { vendor_id: e.target.value })}>
                 <option value="">None</option>
                 {vendors.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
               </select>
             </div>
-            <div className="field"><label>Partner cost each</label><input type="number" step="0.001" inputMode="decimal" value={l.vendor_price} onChange={e => update(l.key, { vendor_price: e.target.value })} placeholder="0.00" /></div>
-            <div className="field"><label>Line total</label><div className="ro">{money((parseInt(l.quantity) || 0) * num(l.customer_price))}</div></div>
+            <div className="field span2"><label>Vendor cost</label>
+              <PriceInput type={l.cost_type} onType={v => update(l.key, { cost_type: v })} value={l.vendor_price} onValue={v => update(l.key, { vendor_price: v })} />
+            </div>
           </div>
-          <button className="iconbtn" title="Remove line" onClick={() => setLines(ls => (ls.length > 1 ? ls.filter(x => x.key !== l.key) : [blankLine()]))}><Icon name="trash" size={16} /></button>
+          <div className="leside">
+            <div className="muted small">Line</div>
+            <b>{money(custAmt({ ...l, quantity: parseInt(l.quantity) || 0 }))}</b>
+            <button className="iconbtn" title="Remove line" onClick={() => setLines(ls => (ls.length > 1 ? ls.filter(x => x.key !== l.key) : [blankLine()]))}><Icon name="trash" size={16} /></button>
+          </div>
         </div>
       ))}
       <div className="lefoot">
         <button className="btn ghost" onClick={() => setLines(ls => [...ls, blankLine()])}><Icon name="plus" size={16} /> Add another part</button>
         <div className="spacer" />
-        <span className="muted">Customer {money(custTotal)} · Partner {money(vendTotal)} · Margin <b>{money(custTotal - vendTotal)}</b></span>
+        <span className="muted">Customer {money(custTotal)} · Vendor {money(vendTotal)} · Margin <b>{money(custTotal - vendTotal)}</b></span>
       </div>
+      <p className="muted small">To cover several parts with one vendor charge, save the job, then use “Vendor lot” on the job.</p>
     </div>
   )
 }

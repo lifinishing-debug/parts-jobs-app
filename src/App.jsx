@@ -1,23 +1,25 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { DataProvider, useData } from './lib/data'
 import { matches, money0 } from './lib/format'
-import { Icon, Pill, UIContext, useUI } from './components/ui'
+import { HotTag, Icon, Pill, Thumb, UIContext, useUI } from './components/ui'
 import JobsPage from './components/JobsPage'
-import { Dashboard, PartsPage, CustomersPage, VendorsPage, ProfitPage } from './components/Pages'
-import { JobForm, AddLinesPanel } from './components/JobPanels'
+import { Dashboard, PartsPage, CustomersPage, VendorsPage, ProfitPage, SettingsPage } from './components/Pages'
+import { JobForm, AddLinesPanel, VendorLotPanel, EditLinePanel } from './components/JobPanels'
 import { PartPanel, PartForm } from './components/PartPanels'
 import { CustomerPanel, CustomerForm, VendorPanel, VendorForm } from './components/PeoplePanels'
-import PrintPanel from './components/PrintDocs'
+import PrintPanel, { VendorPoPanel } from './components/PrintDocs'
 import './App.css'
 
 const NAV = [
   ['dashboard', 'Dashboard'], ['jobs', 'Jobs'], ['customers', 'Customers'],
-  ['partners', 'Partners'], ['parts', 'Parts'], ['profit', 'Profit'],
+  ['vendors', 'Vendors'], ['parts', 'Parts'], ['profit', 'Profit'],
 ]
 
 const PANELS = {
   'job-form': JobForm,
   'add-lines': AddLinesPanel,
+  'vendor-lot': VendorLotPanel,
+  'edit-line': EditLinePanel,
   part: PartPanel,
   'part-form': PartForm,
   customer: CustomerPanel,
@@ -71,7 +73,7 @@ function Shell() {
             <button className="newbtn" onClick={() => setNewMenu(!newMenu)}><Icon name="plus" /> New</button>
             {newMenu && (
               <div className="newmenu" onMouseLeave={() => setNewMenu(false)}>
-                {[['Job', 'job-form'], ['Part', 'part-form'], ['Customer', 'customer-form'], ['Partner', 'vendor-form']].map(([l, t]) => (
+                {[['Job', 'job-form'], ['Part', 'part-form'], ['Customer', 'customer-form'], ['Vendor', 'vendor-form']].map(([l, t]) => (
                   <div key={t} onClick={() => { setNewMenu(false); setNavOpen(false); openPanel({ type: t }) }}>{l}</div>
                 ))}
               </div>
@@ -82,6 +84,7 @@ function Shell() {
               <Icon name={k} /> {label}
             </div>
           ))}
+          <div className={'navitem navsettings' + (page === 'settings' ? ' active' : '')} onClick={() => go('settings')}><Icon name="settings" /> Settings</div>
           <div className="navfoot">Companion Tool</div>
         </aside>
         <div className="navscrim" onClick={() => setNavOpen(false)} />
@@ -105,9 +108,10 @@ function Shell() {
               {page === 'dashboard' && <Dashboard />}
               {page === 'jobs' && <JobsPage selectedId={jobId} setSelectedId={setJobId} filter={jobFilter} setFilter={setJobFilter} />}
               {page === 'customers' && <CustomersPage />}
-              {page === 'partners' && <VendorsPage />}
+              {page === 'vendors' && <VendorsPage />}
               {page === 'parts' && <PartsPage />}
               {page === 'profit' && <ProfitPage />}
+              {page === 'settings' && <SettingsPage />}
             </>
           )}
         </main>
@@ -115,6 +119,7 @@ function Shell() {
 
       {data.loaded && panels.map((p, i) => {
         if (p.type === 'print') return <PrintPanel key={p.uid} jobId={p.jobId} onClose={closeTop} />
+        if (p.type === 'vendor-po') return <VendorPoPanel key={p.uid} jobId={p.jobId} vendorId={p.vendorId} poId={p.poId} onClose={closeTop} />
         const C = PANELS[p.type]
         if (!C) return null
         const { type, uid, ...props } = p // eslint-disable-line no-unused-vars
@@ -126,9 +131,9 @@ function Shell() {
   )
 }
 
-/* Search across jobs, parts, customers and partners from anywhere */
+/* Search across jobs, parts, customers and vendors from anywhere */
 function GlobalSearch() {
-  const { jobs, parts, customers, vendors, customerById, lines, partById } = useData()
+  const { jobs, parts, customers, vendors, customerById, lines, partById, mainPhotoByPart, hotJobs } = useData()
   const { openPanel, showJob } = useUI()
   const [q, setQ] = useState('')
   const [open, setOpen] = useState(false)
@@ -142,7 +147,7 @@ function GlobalSearch() {
 
   const term = q.trim()
   const res = term ? {
-    parts: parts.filter(p => matches(term, p.part_number, p.description)).slice(0, 8),
+    parts: parts.filter(p => matches(term, p.part_number, p.finish)).slice(0, 8),
     jobs: jobs.filter(j => matches(term, j.job_number, j.customer_po, customerById[j.customer_id]?.name,
       lines.filter(l => l.job_id === j.id).map(l => partById[l.part_id]?.part_number).join(' '))).slice(0, 8),
     customers: customers.filter(c => matches(term, c.name)).slice(0, 5),
@@ -154,7 +159,7 @@ function GlobalSearch() {
   return (
     <div className="searchwrap" ref={boxRef}>
       <div className="search"><Icon name="search" size={16} />
-        <input placeholder="Search part #, job #, PO, customer, partner" value={q}
+        <input placeholder="Search part #, job #, PO, customer, vendor" value={q}
           onChange={e => { setQ(e.target.value); setOpen(true) }} onFocus={() => setOpen(true)}
           onKeyDown={e => { if (e.key === 'Escape') { setOpen(false); e.target.blur() } }} />
       </div>
@@ -164,18 +169,18 @@ function GlobalSearch() {
           {res.parts.length > 0 && <div className="sr-h">Parts</div>}
           {res.parts.map(p => (
             <div key={p.id} className="sr" onClick={() => pick(() => openPanel({ type: 'part', id: p.id }))}>
-              <b>{p.part_number}</b> <span className="muted">{p.description}{customerById[p.customer_id] ? ' · ' + customerById[p.customer_id].name : ''}</span>
+              <Thumb photo={mainPhotoByPart[p.id]} size={30} /><b>{p.part_number}</b> <span className="muted">{[p.finish, customerById[p.customer_id]?.name].filter(Boolean).join(' · ')}</span>
             </div>
           ))}
           {res.jobs.length > 0 && <div className="sr-h">Jobs</div>}
           {res.jobs.map(j => (
             <div key={j.id} className="sr" onClick={() => pick(() => showJob(j.id))}>
-              <b>Job {j.job_number}</b> <span className="muted">PO {j.customer_po || 'none'} · {customerById[j.customer_id]?.name || 'No customer'} · {money0(j.customer_total)}</span> <Pill status={j.status} />
+              <b>Job {j.job_number}</b> <span className="muted">PO {j.customer_po || 'none'} · {customerById[j.customer_id]?.name || 'No customer'} · {money0(j.customer_total)}</span> <Pill status={j.status} /> {hotJobs.has(j.id) && j.status === 'open' && <HotTag />}
             </div>
           ))}
           {res.customers.length > 0 && <div className="sr-h">Customers</div>}
           {res.customers.map(c => <div key={c.id} className="sr" onClick={() => pick(() => openPanel({ type: 'customer', id: c.id }))}><b>{c.name}</b></div>)}
-          {res.vendors.length > 0 && <div className="sr-h">Partners</div>}
+          {res.vendors.length > 0 && <div className="sr-h">Vendors</div>}
           {res.vendors.map(v => <div key={v.id} className="sr" onClick={() => pick(() => openPanel({ type: 'vendor', id: v.id }))}><b>{v.name}</b></div>)}
         </div>
       )}

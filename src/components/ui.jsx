@@ -1,10 +1,14 @@
-import { createContext, useContext, useEffect } from 'react'
+import { createContext, useContext, useEffect, useRef, useState } from 'react'
 
 const ICONS = {
   dashboard: 'M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z',
   jobs: 'M9 3h6v4H9zM7 5H5v16h14V5h-2M8 12h8M8 16h5',
   customers: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75',
-  partners: 'M1 4h13v12H1zM14 8h4l3 3v5h-7M5.5 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4M17.5 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4',
+  vendors: 'M1 4h13v12H1zM14 8h4l3 3v5h-7M5.5 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4M17.5 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4',
+  settings: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z',
+  flame: 'M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.4-.5-2-1-3-1.1-2.1-.2-4 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.2.4-2.3 1-3.3.4 1.4 1.4 2.8 2.5 2.8z',
+  star: 'M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z',
+  file: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h8',
   parts: 'M21 16V8l-9-5-9 5v8l9 5 9-5zM3.3 7L12 12l8.7-5M12 22V12',
   profit: 'M18 20V10M12 20V4M6 20v-6',
   search: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16M21 21l-4.35-4.35',
@@ -68,6 +72,65 @@ export const Stat = ({ k, v, color, s }) => (
 )
 
 export const Empty = ({ children }) => <div className="emptyrow">{children}</div>
+
+export const HotTag = () => <span className="hottag"><Icon name="flame" size={12} /> HOT</span>
+
+/* Small square photo of a part (its main photo), or a blank box */
+export function Thumb({ photo, size = 36, onClick }) {
+  return photo
+    ? <img className="thumb" src={photo.storage_path} alt="" loading="lazy" style={{ width: size, height: size }} onClick={onClick} />
+    : <span className="thumb none" style={{ width: size, height: size }}><Icon name="camera" size={Math.round(size / 2.4)} /></span>
+}
+
+/* Finish picker: always shows the whole list when opened, narrows as you type, accepts a new finish */
+export function FinishInput({ value, onChange, options, placeholder = 'Choose or type a finish' }) {
+  const [open, setOpen] = useState(false)
+  const [typed, setTyped] = useState(false)
+  const ref = useRef(null)
+  useEffect(() => {
+    const off = e => { if (ref.current && !ref.current.contains(e.target)) setOpen(false) }
+    document.addEventListener('mousedown', off)
+    return () => document.removeEventListener('mousedown', off)
+  }, [])
+  const q = (value || '').trim().toLowerCase()
+  const list = typed && q ? options.filter(o => o.toLowerCase().includes(q)) : options
+  const isNew = q && !options.some(o => o.toLowerCase() === q)
+  return (
+    <div className="combo" ref={ref}>
+      <input value={value || ''} placeholder={placeholder}
+        onFocus={() => { setOpen(true); setTyped(false) }}
+        onChange={e => { onChange(e.target.value); setTyped(true); setOpen(true) }}
+        onKeyDown={e => { if (e.key === 'Escape' || e.key === 'Enter' || e.key === 'Tab') setOpen(false) }} />
+      <button type="button" className="combobtn" tabIndex={-1} onMouseDown={e => { e.preventDefault(); setTyped(false); setOpen(o => !o) }}><Icon name="back" size={14} /></button>
+      {open && (list.length > 0 || isNew) && (
+        <div className="combolist">
+          {list.map(o => (
+            <div key={o} className={'comboitem' + (o.toLowerCase() === q ? ' on' : '')} onMouseDown={e => { e.preventDefault(); onChange(o); setOpen(false) }}>{o}</div>
+          ))}
+          {isNew && <div className="comboitem new" onMouseDown={e => { e.preventDefault(); setOpen(false) }}>New finish: “{value.trim()}”</div>}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/* Each / Lot switch with the price box next to it */
+export function PriceInput({ type, onType, value, onValue, groupLabel }) {
+  return (
+    <div className="priceinput">
+      <select value={type} onChange={e => onType(e.target.value)}>
+        <option value="each">Each</option>
+        <option value="lot">Lot</option>
+        {groupLabel && <option value="group" disabled>{groupLabel}</option>}
+      </select>
+      {type === 'group'
+        ? <div className="ro">{groupLabel}</div>
+        : <input type="number" step="0.001" inputMode="decimal" value={value} onChange={e => onValue(e.target.value)} placeholder={type === 'lot' ? 'Lot total' : '0.00'} />}
+    </div>
+  )
+}
+
+export const addressLines = r => [r?.address, [r?.city, r?.state].filter(Boolean).join(', ') + (r?.zip ? ' ' + r.zip : '')].filter(x => x && x.trim())
 
 /* UI actions shared across the app: open pop-up panels, show messages */
 export const UIContext = createContext(null)

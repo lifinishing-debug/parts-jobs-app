@@ -9,4 +9,4 @@ React + Vite app on Vercel, data in Supabase (project `klujagzzjrtyoaxhciko`).
 
 Job totals are kept up to date by a database trigger on `job_parts`.
 
-**Still to do:** login, and locking the database down to signed-in users.
+**Still to do:** login and locking the database down to signed-in users; vendor-based PO numbers and QuickBooks sync.
