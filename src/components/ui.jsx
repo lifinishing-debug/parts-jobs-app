@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
+import { api, useData } from '../lib/data'
 
 const ICONS = {
   dashboard: 'M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z',
@@ -82,8 +83,9 @@ export function Thumb({ photo, size = 36, onClick }) {
     : <span className="thumb none" style={{ width: size, height: size }}><Icon name="camera" size={Math.round(size / 2.4)} /></span>
 }
 
-/* Finish picker: always shows the whole list when opened, narrows as you type, accepts a new finish */
+/* Finish picker: always shows the whole list when opened, narrows as you type, can add a new finish to the list */
 export function FinishInput({ value, onChange, options, placeholder = 'Choose or type a finish' }) {
+  const { reload } = useData()
   const [open, setOpen] = useState(false)
   const [typed, setTyped] = useState(false)
   const ref = useRef(null)
@@ -107,7 +109,7 @@ export function FinishInput({ value, onChange, options, placeholder = 'Choose or
           {list.map(o => (
             <div key={o} className={'comboitem' + (o.toLowerCase() === q ? ' on' : '')} onMouseDown={e => { e.preventDefault(); onChange(o); setOpen(false) }}>{o}</div>
           ))}
-          {isNew && <div className="comboitem new" onMouseDown={e => { e.preventDefault(); setOpen(false) }}>New finish: “{value.trim()}”</div>}
+          {isNew && <div className="comboitem new" onMouseDown={async e => { e.preventDefault(); setOpen(false); try { await api.addFinish(value); await reload() } catch { /* already in list */ } }}>+ Add “{value.trim()}” to the finishes list</div>}
         </div>
       )}
     </div>

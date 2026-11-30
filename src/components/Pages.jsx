@@ -330,6 +330,78 @@ export function SettingsPage() {
           <div style={{ marginTop: 18 }}><button className="btn primary" disabled={saving} onClick={save}>{saving ? 'Saving…' : 'Save settings'}</button></div>
         </div>
       </div>
+      <FinishesCard />
     </>
+  )
+}
+
+/* Add, rename and remove finishes. These fill the finish picker on parts and jobs. */
+function FinishesCard() {
+  const { finishes, parts, lines, reload } = useData()
+  const { toast } = useUI()
+  const [newName, setNewName] = useState('')
+  const [edit, setEdit] = useState(null) // { id, old, name }
+  const taken = (name, id) => finishes.some(x => x.id !== id && x.name.trim().toLowerCase() === name.trim().toLowerCase())
+  const used = name => parts.filter(p => (p.finish || '').trim().toLowerCase() === name.trim().toLowerCase()).length
+  const usedOnJobs = name => lines.filter(l => (l.finish || '').trim().toLowerCase() === name.trim().toLowerCase()).length
+
+  const run = async (fn, msg) => {
+    try { await fn(); await reload(); toast(msg) }
+    catch (e) { toast('Something went wrong: ' + e.message, 'error') }
+  }
+  const add = () => {
+    const n = newName.trim()
+    if (!n) return
+    if (taken(n)) { toast('That finish is already on the list', 'error'); return }
+    run(async () => { await api.addFinish(n); setNewName('') }, `Added “${n}”`)
+  }
+  const rename = () => {
+    const n = edit.name.trim()
+    if (!n || n === edit.old) { setEdit(null); return }
+    if (taken(n, edit.id)) { toast('That finish is already on the list', 'error'); return }
+    const c = used(edit.old)
+    if (c && !confirm(`Rename “${edit.old}” to “${n}”? ${c} part(s) using it will be updated too. Past jobs keep the old name.`)) return
+    run(async () => { await api.renameFinish(edit.id, edit.old, n); setEdit(null) }, 'Finish renamed')
+  }
+  const remove = x => {
+    const c = used(x.name)
+    if (!confirm(`Remove “${x.name}” from the list?${c ? ` ${c} part(s) still use it and will keep it.` : ''}`)) return
+    run(() => api.deleteFinish(x.id), 'Finish removed from the list')
+  }
+
+  return (
+    <div className="card" style={{ maxWidth: 720, marginTop: 16 }}>
+      <div className="cardhead">Finishes <span className="muted small" style={{ fontWeight: 400, marginLeft: 8 }}>The list you pick from on parts and jobs</span></div>
+      <div style={{ padding: '14px 20px 20px' }}>
+        <div className="withbtn" style={{ marginBottom: 14 }}>
+          <input className="plaininput" value={newName} onChange={e => setNewName(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') add() }} placeholder="New finish, e.g. Type II black anodize" />
+          <button className="btn primary" disabled={!newName.trim()} onClick={add}><Icon name="plus" size={16} /> Add</button>
+        </div>
+        <table className="grid">
+          <thead><tr><th>Finish</th><th className="num">Parts</th><th className="num">Job lines</th><th></th></tr></thead>
+          <tbody>
+            {finishes.map(x => (
+              <tr key={x.id}>
+                <td>
+                  {edit?.id === x.id
+                    ? <input className="plaininput" autoFocus value={edit.name} onChange={e => setEdit({ ...edit, name: e.target.value })} onKeyDown={e => { if (e.key === 'Enter') rename(); if (e.key === 'Escape') setEdit(null) }} />
+                    : x.name}
+                </td>
+                <td className="num">{used(x.name)}</td>
+                <td className="num">{usedOnJobs(x.name)}</td>
+                <td className="rowacts">
+                  {edit?.id === x.id
+                    ? <><button className="btn primary small" onClick={rename}>Save</button><button className="btn secondary small" onClick={() => setEdit(null)}>Cancel</button></>
+                    : <><button className="iconbtn" title="Rename" onClick={() => setEdit({ id: x.id, old: x.name, name: x.name })}><Icon name="edit" size={16} /></button>
+                       <button className="iconbtn" title="Remove from list" onClick={() => remove(x)}><Icon name="trash" size={16} /></button></>}
+                </td>
+              </tr>
+            ))}
+            {!finishes.length && <tr><td colSpan="4"><Empty>No finishes yet. Add your first one above.</Empty></td></tr>}
+          </tbody>
+        </table>
+        <p className="muted small" style={{ marginTop: 10 }}>Renaming a finish updates the parts that use it. Past jobs keep the name they were run with. Removing a finish only takes it off the list.</p>
+      </div>
+    </div>
   )
 }

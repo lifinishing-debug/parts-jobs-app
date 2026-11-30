@@ -26,11 +26,11 @@ const CONTACT = 'contact_name, phone, email, address, city, state, zip'
 const DataContext = createContext(null)
 
 export function DataProvider({ children }) {
-  const [state, setState] = useState({ customers: [], vendors: [], parts: [], jobs: [], lines: [], lots: [], photos: [], pos: [], settings: {}, loaded: false, error: null })
+  const [state, setState] = useState({ customers: [], vendors: [], parts: [], jobs: [], lines: [], lots: [], photos: [], pos: [], finishes: [], settings: {}, loaded: false, error: null })
 
   const reload = useCallback(async () => {
     try {
-      const [customers, vendors, parts, jobs, lines, lots, photos, pos, settingsRows] = await Promise.all([
+      const [customers, vendors, parts, jobs, lines, lots, photos, pos, finishes, settingsRows] = await Promise.all([
         fetchAll('customers', `id, name, notes, ${CONTACT}, created_at`),
         fetchAll('vendors', `id, name, notes, ${CONTACT}, created_at`),
         fetchAll('parts', 'id, part_number, finish, notes, customer_price, vendor_price, usual_partner_id, customer_id, created_at'),
@@ -39,16 +39,18 @@ export function DataProvider({ children }) {
         fetchAll('job_vendor_lots', 'id, job_id, vendor_id, amount, note, created_at'),
         fetchAll('part_photos', 'id, part_id, storage_path, caption, is_main, created_at'),
         fetchAll('vendor_pos', 'id, po_number, job_id, vendor_id, total, created_at'),
+        fetchAll('finishes', 'id, name, created_at'),
         supabase.from('app_settings').select('*').limit(1).then(check),
       ])
       customers.sort((a, b) => a.name.localeCompare(b.name))
       vendors.sort((a, b) => a.name.localeCompare(b.name))
       parts.sort((a, b) => a.part_number.localeCompare(b.part_number, undefined, { numeric: true }))
       photos.sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
+      finishes.sort((a, b) => a.name.localeCompare(b.name))
       // Older lines without their own vendor fall back to the job's old "main partner"
       const jobPartner = Object.fromEntries(jobs.map(j => [j.id, j.partner_id]))
       lines.forEach(l => { l.vid = l.vendor_id || jobPartner[l.job_id] || null })
-      setState({ customers, vendors, parts, jobs, lines, lots, photos, pos, settings: settingsRows[0] || {}, loaded: true, error: null })
+      setState({ customers, vendors, parts, jobs, lines, lots, photos, pos, finishes, settings: settingsRows[0] || {}, loaded: true, error: null })
     } catch (error) {
       setState(s => ({ ...s, loaded: true, error }))
     }
@@ -198,6 +200,19 @@ export const api = {
       check(await supabase.storage.from(BUCKET).remove([path]))
     }
     check(await supabase.from('part_photos').delete().eq('id', photo.id))
+  },
+
+  /* finishes list (Settings) */
+  async addFinish(name) {
+    return check(await supabase.from('finishes').insert({ name: name.trim() }).select().single())
+  },
+  // Renaming also updates parts that use the old name. Past job lines keep what they were run with.
+  async renameFinish(id, oldName, newName) {
+    check(await supabase.from('finishes').update({ name: newName.trim() }).eq('id', id))
+    check(await supabase.from('parts').update({ finish: newName.trim() }).eq('finish', oldName))
+  },
+  async deleteFinish(id) {
+    check(await supabase.from('finishes').delete().eq('id', id))
   },
 
   /* settings and vendor POs */

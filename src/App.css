@@ -349,3 +349,5 @@ table.grid tr.hotrow td:first-child{box-shadow:inset 4px 0 0 var(--hot)}
   .split .listcard{height:calc(100vh - 170px)}
   .backbtn{display:inline-grid !important}
 }
+
+.plaininput{height:38px;border:1px solid #8d9096;border-radius:4px;padding:0 10px;flex:1;width:100%;background:#fff}

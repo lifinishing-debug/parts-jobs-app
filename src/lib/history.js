@@ -43,5 +43,5 @@ export function partStats(hist) {
   }
 }
 
-export const finishesFrom = ({ parts, lines }) =>
-  [...new Set([...parts.map(p => p.finish), ...lines.map(l => l.finish)].filter(Boolean).map(f => f.trim()))].sort((a, b) => a.localeCompare(b))
+// The managed finishes list from Settings
+export const finishesFrom = ({ finishes }) => finishes.map(f => f.name)
