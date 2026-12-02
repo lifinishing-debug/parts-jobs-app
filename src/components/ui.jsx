@@ -137,3 +137,38 @@ export const addressLines = r => [r?.address, [r?.city, r?.state].filter(Boolean
 /* UI actions shared across the app: open pop-up panels, show messages */
 export const UIContext = createContext(null)
 export const useUI = () => useContext(UIContext)
+
+/* "? Help" button that opens instructions for the screen it sits on */
+export function HelpButton({ title = 'Help', children }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <button className="btn secondary helpbtn" onClick={() => setOpen(true)} aria-label="Help">? Help</button>
+      {open && (
+        <div className="overlay center" style={{ zIndex: 90 }} onMouseDown={e => { if (e.target === e.currentTarget) setOpen(false) }}>
+          <div className="modal" role="dialog" aria-label={title}>
+            <h3>{title}</h3>
+            <div className="helptext">{children}</div>
+            <button className="btn primary" style={{ width: '100%', justifyContent: 'center', marginTop: 14 }} onClick={() => setOpen(false)}>Got it</button>
+          </div>
+        </div>
+      )}
+    </>
+  )
+}
+
+/* Simple yes/no box */
+export function Confirm({ title, text, yes = 'OK', danger, onYes, onNo }) {
+  return (
+    <div className="overlay center" style={{ zIndex: 95 }} onMouseDown={e => { if (e.target === e.currentTarget) onNo() }}>
+      <div className="modal" role="alertdialog" aria-label={title}>
+        <h3>{title}</h3>
+        {text && <p className="muted" style={{ marginTop: 0 }}>{text}</p>}
+        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+          <button className="btn secondary" onClick={onNo}>Cancel</button>
+          <button className={'btn ' + (danger ? 'danger' : 'primary')} onClick={onYes}>{yes}</button>
+        </div>
+      </div>
+    </div>
+  )
+}

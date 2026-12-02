@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { api, useData } from '../lib/data'
 import { custAmt, vendAmt } from '../lib/calc'
 import { dateFmt, matches, money, money0, monthKey, monthLabel, pct, unit } from '../lib/format'
 import { partHistory, partStats } from '../lib/history'
-import { Empty, Field, HotTag, Icon, Stat, Thumb, useUI } from './ui'
+import { Empty, Field, HelpButton, HotTag, Icon, Stat, Thumb, useUI } from './ui'
+import { stageLook } from '../lib/board'
 import { JobTable } from './PeoplePanels'
 
 /* vendor cost per vendor across a set of jobs (lot charges are included through each line's share) */
@@ -94,7 +95,7 @@ export function PartsPage() {
     })
   return (
     <>
-      <div className="pagehead"><h1>Parts</h1><div className="spacer" /><button className="btn primary" onClick={() => openPanel({ type: 'part-form', customerId: cust || undefined })}><Icon name="plus" size={16} /> New part</button></div>
+      <div className="pagehead"><h1>Parts</h1><div className="spacer" /><HelpButton title="Parts help"><p>• Each part belongs to a customer. Click a part to see its photos, notes, prices and full history.</p><p>• Prices on a part only change when you edit the part.</p><p>• Low, last and high show what this part has been billed and cost before.</p></HelpButton><button className="btn primary" onClick={() => openPanel({ type: 'part-form', customerId: cust || undefined })}><Icon name="plus" size={16} /> New part</button></div>
       <div className="card">
         <div className="listtools">
           <select value={cust} onChange={e => setCust(e.target.value)}>
@@ -137,7 +138,7 @@ export function CustomersPage() {
   const [q, setQ] = useState('')
   return (
     <>
-      <div className="pagehead"><h1>Customers</h1><div className="spacer" /><button className="btn primary" onClick={() => openPanel({ type: 'customer-form' })}><Icon name="plus" size={16} /> New customer</button></div>
+      <div className="pagehead"><h1>Customers</h1><div className="spacer" /><HelpButton title="Customers help"><p>• Click a customer to see their jobs and parts.</p><p>• A customer can have several emails. The first one in the list prints on paperwork.</p></HelpButton><button className="btn primary" onClick={() => openPanel({ type: 'customer-form' })}><Icon name="plus" size={16} /> New customer</button></div>
       <div className="card">
         <div className="listtools"><input placeholder="Search customers" value={q} onChange={e => setQ(e.target.value)} /></div>
         <div className="tablewrap">
@@ -174,7 +175,7 @@ export function VendorsPage() {
   const costs = vendorCosts(openIds, lines)
   return (
     <>
-      <div className="pagehead"><h1>Vendors</h1><div className="spacer" /><button className="btn primary" onClick={() => openPanel({ type: 'vendor-form' })}><Icon name="plus" size={16} /> New vendor</button></div>
+      <div className="pagehead"><h1>Vendors</h1><div className="spacer" /><HelpButton title="Vendors help"><p>• Click a vendor to see the parts waiting for them and their POs.</p><p>• Create PO lets you pick lines from several jobs, even different customers, onto one PO.</p><p>• A vendor can have several emails. The first one in the list prints on the PO.</p></HelpButton><button className="btn primary" onClick={() => openPanel({ type: 'vendor-form' })}><Icon name="plus" size={16} /> New vendor</button></div>
       <div className="card">
         <div className="listtools"><input placeholder="Search vendors" value={q} onChange={e => setQ(e.target.value)} /></div>
         <div className="tablewrap">
@@ -241,7 +242,7 @@ export function ProfitPage() {
   return (
     <>
       <div className="pagehead">
-        <h1>Profit</h1><div className="spacer" />
+        <h1>Profit</h1><div className="spacer" /><HelpButton title="Profit help"><p>• Pick a year and which jobs to count. Click a month or customer to see the jobs behind the numbers.</p><p>• Vendor cost includes each job's share of any lot charge.</p></HelpButton>
         <select className="ctl" value={year} onChange={e => { setYear(e.target.value); setOpenKey(null) }}>
           {years.map(y => <option key={y} value={y}>{y}</option>)}
           <option value="all">All time</option>
@@ -309,7 +310,13 @@ export function SettingsPage() {
   }
   return (
     <>
-      <div className="pagehead"><h1>Settings</h1></div>
+      <div className="pagehead"><h1>Settings</h1><div className="spacer" />
+        <HelpButton title="Settings help">
+          <p>• <b>Company info</b> prints at the top of all paperwork.</p>
+          <p>• <b>Board stages</b> are the colors you pick for a part on the Parts Board. Rename them, change the color, or add your own. New and Delivered can be renamed but not deleted.</p>
+          <p>• <b>Short names</b> for finishes and vendors keep the board and driver view compact. Paperwork always uses the full name.</p>
+        </HelpButton>
+      </div>
       <div className="card" style={{ maxWidth: 720 }}>
         <div className="cardhead">Company info <span className="muted small" style={{ fontWeight: 400, marginLeft: 8 }}>Prints at the top of invoices, packing lists, certificates and vendor POs</span></div>
         <div style={{ padding: 20 }}>
@@ -327,7 +334,9 @@ export function SettingsPage() {
           <div style={{ marginTop: 18 }}><button className="btn primary" disabled={saving} onClick={save}>{saving ? 'Saving…' : 'Save settings'}</button></div>
         </div>
       </div>
+      <StagesCard />
       <FinishesCard />
+      <VendorShortCard />
     </>
   )
 }
@@ -375,7 +384,7 @@ function FinishesCard() {
           <button className="btn primary" disabled={!newName.trim()} onClick={add}><Icon name="plus" size={16} /> Add</button>
         </div>
         <table className="grid">
-          <thead><tr><th>Finish</th><th className="num">Parts</th><th className="num">Job lines</th><th></th></tr></thead>
+          <thead><tr><th>Finish</th><th style={{ width: 150 }}>Short name <span className="muted small" style={{ fontWeight: 400 }}>(board)</span></th><th className="num">Parts</th><th className="num">Job lines</th><th></th></tr></thead>
           <tbody>
             {finishes.map(x => (
               <tr key={x.id}>
@@ -384,6 +393,7 @@ function FinishesCard() {
                     ? <input className="plaininput" autoFocus value={edit.name} onChange={e => setEdit({ ...edit, name: e.target.value })} onKeyDown={e => { if (e.key === 'Enter') rename(); if (e.key === 'Escape') setEdit(null) }} />
                     : x.name}
                 </td>
+                <td><ShortInput value={x.short_name} onSave={v => run(() => api.finishShort(x.id, v), 'Short name saved')} /></td>
                 <td className="num">{used(x.name)}</td>
                 <td className="num">{usedOnJobs(x.name)}</td>
                 <td className="rowacts">
@@ -394,10 +404,89 @@ function FinishesCard() {
                 </td>
               </tr>
             ))}
-            {!finishes.length && <tr><td colSpan="4"><Empty>No finishes yet. Add your first one above.</Empty></td></tr>}
+            {!finishes.length && <tr><td colSpan="5"><Empty>No finishes yet. Add your first one above.</Empty></td></tr>}
           </tbody>
         </table>
-        <p className="muted small" style={{ marginTop: 10 }}>Renaming a finish updates the parts that use it. Past jobs keep the name they were run with. Removing a finish only takes it off the list.</p>
+        <p className="muted small" style={{ marginTop: 10 }}>Renaming a finish updates the parts that use it. Past jobs keep the name they were run with. Removing a finish only takes it off the list. Short names are used only on the Parts Board and the driver view.</p>
+      </div>
+    </div>
+  )
+}
+
+/* Short name box that saves when you leave it */
+function ShortInput({ value, onSave, placeholder = 'e.g. CA' }) {
+  const [v, setV] = useState(value || '')
+  useEffect(() => { setV(value || '') }, [value])
+  const done = () => { const t = v.trim(); if (t !== (value || '')) onSave(t || null) }
+  return <input className="plaininput" style={{ height: 32 }} value={v} placeholder={placeholder} onChange={e => setV(e.target.value)} onBlur={done} onKeyDown={e => { if (e.key === 'Enter') e.target.blur() }} />
+}
+
+/* Board stages: the names and colors you pick for a part on the Parts Board */
+function StagesCard() {
+  const { stages, bitems, reload } = useData()
+  const { toast } = useUI()
+  const [newName, setNewName] = useState('')
+  const [newColor, setNewColor] = useState('#7048e8')
+  const run = async (fn, msg) => { try { await fn(); await reload(); if (msg) toast(msg) } catch (e) { toast('Something went wrong: ' + e.message, 'error') } }
+  const inUse = id => bitems.filter(b => b.stage_id === id && b.loc !== 'cleared').length
+  const add = () => {
+    const n = newName.trim(); if (!n) return
+    const sort = Math.max(0, ...stages.filter(s => s.key !== 'done').map(s => s.sort || 0)) + 10
+    run(async () => { await api.saveStage(null, { name: n, color: newColor, sort }); setNewName('') }, `Added “${n}”`)
+  }
+  const remove = s => {
+    const c = inUse(s.id)
+    if (!confirm(`Delete the stage “${s.name}”?${c ? ` ${c} part(s) on the board use it and will go back to “New”.` : ''} Nothing else in the program changes.`)) return
+    run(() => api.deleteStage(s.id), 'Stage deleted')
+  }
+  return (
+    <div className="card" style={{ maxWidth: 720, marginTop: 16 }}>
+      <div className="cardhead">Board stages <span className="muted small" style={{ fontWeight: 400, marginLeft: 8 }}>Picked by hand on the Parts Board; colors never change on their own</span></div>
+      <div style={{ padding: '14px 20px 20px' }}>
+        <table className="grid">
+          <thead><tr><th style={{ width: 70 }}>Color</th><th>Name</th><th style={{ width: 130 }}>Looks like</th><th className="num">On board</th><th></th></tr></thead>
+          <tbody>
+            {stages.map(s => {
+              const L = stageLook(s)
+              const fixed = s.key === 'new' || s.key === 'done'
+              return (
+                <tr key={s.id}>
+                  <td><input type="color" aria-label={`Color for ${s.name}`} value={s.color} onChange={e => run(() => api.saveStage(s.id, { color: e.target.value }))} style={{ width: 44, height: 30, padding: 0, border: '1px solid #8d9096', borderRadius: 4 }} /></td>
+                  <td><ShortInput value={s.name} placeholder="Stage name" onSave={v => v && run(() => api.saveStage(s.id, { name: v }), 'Stage renamed')} /></td>
+                  <td><span style={{ display: 'inline-block', padding: '3px 10px', borderRadius: 4, border: `1px ${L.style} ${L.border}`, background: L.bg, color: L.fg, fontSize: 13 }}>{s.name}</span></td>
+                  <td className="num">{inUse(s.id)}</td>
+                  <td className="rowacts">{fixed ? <span className="muted small">built in</span> : <button className="iconbtn" title="Delete stage" onClick={() => remove(s)}><Icon name="trash" size={16} /></button>}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+        <div className="withbtn" style={{ marginTop: 14 }}>
+          <input type="color" aria-label="New stage color" value={newColor} onChange={e => setNewColor(e.target.value)} style={{ width: 44, height: 38, padding: 0, border: '1px solid #8d9096', borderRadius: 4, flex: 'none' }} />
+          <input className="plaininput" value={newName} onChange={e => setNewName(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') add() }} placeholder="New stage, e.g. Waiting on paperwork" />
+          <button className="btn primary" disabled={!newName.trim()} onClick={add}><Icon name="plus" size={16} /> Add stage</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/* Vendor short names for the board and driver view */
+function VendorShortCard() {
+  const { vendors, reload } = useData()
+  const { toast } = useUI()
+  const save = async (id, v) => { try { await api.vendorShort(id, v); await reload(); toast('Short name saved') } catch (e) { toast('Something went wrong: ' + e.message, 'error') } }
+  return (
+    <div className="card" style={{ maxWidth: 720, marginTop: 16, marginBottom: 30 }}>
+      <div className="cardhead">Vendor short names <span className="muted small" style={{ fontWeight: 400, marginLeft: 8 }}>Used only on the Parts Board and driver view</span></div>
+      <div style={{ padding: '14px 20px 20px' }}>
+        <table className="grid">
+          <thead><tr><th>Vendor</th><th style={{ width: 200 }}>Short name</th></tr></thead>
+          <tbody>
+            {vendors.map(v => <tr key={v.id}><td>{v.name}</td><td><ShortInput value={v.short_name} placeholder="e.g. QMF" onSave={x => save(v.id, x)} /></td></tr>)}
+            {!vendors.length && <tr><td colSpan="2"><Empty>No vendors yet.</Empty></td></tr>}
+          </tbody>
+        </table>
       </div>
     </div>
   )

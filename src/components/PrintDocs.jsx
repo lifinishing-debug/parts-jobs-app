@@ -2,6 +2,9 @@ import { useState } from 'react'
 import { api, useData } from '../lib/data'
 import { custAmt, vendAmt } from '../lib/calc'
 import { dateFmt, money, num, unit } from '../lib/format'
+import { iso, parse, today } from '../lib/dates'
+
+const paperDay = d => (d ? parse(d) : new Date()).toLocaleDateString('en-US')
 import { addressLines, HotTag, Icon, Thumb, useUI } from './ui'
 
 const DOCS = [
@@ -39,13 +42,13 @@ function AddressBox({ label, r }) {
 }
 
 /* Packing list, certificate, invoice (for the customer) */
-function CustomerDoc({ doc, job, jobLines }) {
+function CustomerDoc({ doc, job, jobLines, date }) {
   const { customerById, partById, settings } = useData()
   const cust = customerById[job.customer_id]
   const total = jobLines.reduce((s, l) => s + custAmt(l), 0)
   return (
     <div className="printdoc">
-      <CompanyHead settings={settings} title={doc.title} sub={<><div>Job {job.job_number}</div><div>{new Date().toLocaleDateString('en-US')}</div></>} />
+      <CompanyHead settings={settings} title={doc.title} sub={<><div>Job {job.job_number}</div><div>{paperDay(date)}</div></>} />
       <div className="pdtwo">
         <AddressBox label={doc.to} r={cust} />
         <div className="pdbox"><div className="pdlabel">Reference</div><div>Customer PO: <b>{job.customer_po || '—'}</b></div><div>Our job #: <b>{job.job_number}</b></div></div>
@@ -76,11 +79,18 @@ export default function PrintPanel({ jobId, onClose }) {
   const { toast } = useUI()
   const [pick, setPick] = useState({ packing: true, cert: true, invoice: true })
   const job = jobById[jobId]
+  const [date, setDate] = useState(job?.paper_date || today())
   if (!job) return null
   const jobLines = lines.filter(l => l.job_id === jobId).sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
   const chosen = DOCS.filter(d => pick[d.key])
 
+  const changeDate = async v => {
+    if (!v) return
+    setDate(v)
+    try { await api.setPaperDate(job.id, v); await reload() } catch (e) { toast('Could not save the date: ' + e.message, 'error') }
+  }
   const print = async () => {
+    if (job.paper_date !== date) { try { await api.setPaperDate(job.id, date) } catch { /* the date still prints */ } }
     // Printing the invoice marks the job as invoiced (Reopen on the job undoes it)
     if (pick.invoice && job.status === 'open') {
       try { await api.setJobStatus(job.id, 'invoiced'); await reload(); toast(`Job ${job.job_number} marked as invoiced`) }
@@ -97,32 +107,32 @@ export default function PrintPanel({ jobId, onClose }) {
           {DOCS.map(d => (
             <label key={d.key} className="check"><input type="checkbox" checked={pick[d.key]} onChange={e => setPick({ ...pick, [d.key]: e.target.checked })} /> {d.title}</label>
           ))}
+          <label className="check">Date on paperwork <input type="date" value={date} onChange={e => changeDate(e.target.value)} /></label>
           <div className="spacer" />
           {pick.invoice && job.status === 'open' && <span className="muted small">Printing marks the job invoiced</span>}
           <button className="btn primary" disabled={!chosen.length} onClick={print}><Icon name="print" size={16} /> Print</button>
           <button className="btn secondary" onClick={onClose}>Close</button>
         </div>
-        {chosen.map(d => <CustomerDoc key={d.key} doc={d} job={job} jobLines={jobLines} />)}
+        {chosen.map(d => <CustomerDoc key={d.key} doc={d} job={job} jobLines={jobLines} date={date} />)}
       </div>
     </div>
   )
 }
 
 /* The printed vendor PO. Shows our job # on each line, never the customer's name or PO. */
-function PoDoc({ poNum, vendor, rows, lot, total, settings, partById, mainPhotoByPart, jobById, status }) {
+function PoDoc({ poNum, vendor, rows, lot, total, settings, partById, mainPhotoByPart, jobById, status, date }) {
   const jobNums = [...new Set(rows.map(l => jobById[l.job_id]?.job_number).filter(Boolean))]
   return (
     <div className="printdoc">
       <CompanyHead settings={settings} title="Purchase Order" sub={<>
         <div className="pdponum">PO # {poNum || <span className="muted">assigned when created</span>}{status === 'void' && ' (VOID)'}</div>
-        <div>{new Date().toLocaleDateString('en-US')}</div>
+        <div>{paperDay(date)}</div>
         {jobNums.length > 0 && <div>Our job{jobNums.length > 1 ? 's' : ''}: {jobNums.join(', ')}</div>}
       </>} />
       <div className="pdtwo">
         <AddressBox label="Vendor" r={vendor} />
         <div className="pdbox"><div className="pdlabel">Ship to / return to</div><b>{settings.company_name || 'Long Island Finishing'}</b>{addressLines(settings).map(x => <div key={x}>{x}</div>)}</div>
       </div>
-      {rows.some(l => l.hot) && <div className="pdhot">HOT: parts marked HOT are a rush. Please process first.</div>}
       <table className="pdtable potable">
         <thead><tr><th style={{ width: 64 }}></th><th>Our job</th><th>Part</th><th>Finish</th><th className="num">Qty</th><th className="num">Vendor Cost</th><th className="num">Amount</th></tr></thead>
         <tbody>
@@ -134,7 +144,7 @@ function PoDoc({ poNum, vendor, rows, lot, total, settings, partById, mainPhotoB
               <tr key={l.id}>
                 <td>{ph && <img className="pdthumb" src={ph.storage_path} alt="" />}</td>
                 <td>{jobById[l.job_id]?.job_number}</td>
-                <td><b>{p?.part_number}</b>{l.hot && <span className="pdhottag">HOT</span>}{p?.notes && <div className="pdpartnote">{p.notes}</div>}</td>
+                <td><b>{p?.part_number}</b>{p?.notes && <div className="pdpartnote">{p.notes}</div>}</td>
                 <td>{l.finish || p?.finish || '—'}</td>
                 <td className="num">{l.quantity?.toLocaleString()}</td>
                 <td className="num">{inLot ? 'In lot' : l.cost_type === 'lot' ? `Lot (${l.quantity?.toLocaleString()} pcs)` : unit(l.vendor_price)}</td>
@@ -177,6 +187,12 @@ export function VendorPoPanel({ jobId, vendorId, poId, onClose }) {
   const [lotNote, setLotNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [editLot, setEditLot] = useState(null)
+  const [newPoDate, setNewPoDate] = useState(today())
+  const poDateOf = po => po.po_date || iso(new Date(po.created_at))
+  const changePoDate = async v => {
+    if (!v || !viewId) return
+    try { await api.setPoDate(viewId, v); await reload() } catch (e) { toast('Could not save the PO date: ' + e.message, 'error') }
+  }
 
   /* ---------- viewing an existing PO ---------- */
   if (viewId) {
@@ -200,7 +216,8 @@ export function VendorPoPanel({ jobId, vendorId, poId, onClose }) {
       <div className="overlay printoverlay" style={{ zIndex: 60 }}>
         <div className="printwrap">
           <div className="printtools">
-            <b>PO {po.po_number}</b> <span className="muted">· {vendorById[po.vendor_id]?.name} · {dateFmt(po.created_at)}</span>
+            <b>PO {po.po_number}</b> <span className="muted">· {vendorById[po.vendor_id]?.name} · made {dateFmt(po.created_at)}</span>
+            <label className="check">PO date <input type="date" value={poDateOf(po)} onChange={e => changePoDate(e.target.value)} /></label>
             {po.status === 'void' && <span className="voidtag">VOID</span>}
             <div className="spacer" />
             {lot && po.status !== 'void' && !editLot && <button className="btn secondary" onClick={() => setEditLot({ amount: lot.amount, note: lot.note || '' })}>Edit lot charge</button>}
@@ -219,7 +236,7 @@ export function VendorPoPanel({ jobId, vendorId, poId, onClose }) {
             </div>
           )}
           {lot && <LotShares rows={rows} lot={lot} jobById={jobById} />}
-          <PoDoc poNum={po.po_number} status={po.status} vendor={vendorById[po.vendor_id]} rows={rows} lot={lot} total={total} settings={settings} partById={partById} mainPhotoByPart={mainPhotoByPart} jobById={jobById} />
+          <PoDoc date={poDateOf(po)} poNum={po.po_number} status={po.status} vendor={vendorById[po.vendor_id]} rows={rows} lot={lot} total={total} settings={settings} partById={partById} mainPhotoByPart={mainPhotoByPart} jobById={jobById} />
         </div>
       </div>
     )
@@ -246,7 +263,7 @@ export function VendorPoPanel({ jobId, vendorId, poId, onClose }) {
     setBusy(true)
     try {
       const snapshot = chosen.map(l => ({ job: jobById[l.job_id]?.job_number, part: partById[l.part_id]?.part_number, qty: l.quantity, finish: l.finish || partById[l.part_id]?.finish, cost_type: lot ? 'group' : l.cost_type, vendor_price: l.vendor_price, hot: l.hot }))
-      const po = await api.createPo({ vendorId: vid, lineIds: chosen.map(l => l.id), lot: lot ? { amount: lot.amount, note: lotNote } : null, total, snapshot })
+      const po = await api.createPo({ vendorId: vid, lineIds: chosen.map(l => l.id), lot: lot ? { amount: lot.amount, note: lotNote } : null, total, snapshot, poDate: newPoDate })
       await reload()
       toast(`PO ${po.po_number} created`)
       setViewId(po.id)
@@ -263,6 +280,7 @@ export function VendorPoPanel({ jobId, vendorId, poId, onClose }) {
           <select value={vid} onChange={e => { setVid(e.target.value); setPicked([]) }}>
             {vendors.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
           </select>
+          <label className="check">PO date <input type="date" value={newPoDate} onChange={e => e.target.value && setNewPoDate(e.target.value)} /></label>
           <label className="check"><input type="checkbox" checked={withInvoiced} onChange={e => setWithInvoiced(e.target.checked)} /> Include invoiced jobs</label>
           <div className="spacer" />
           <button className="btn primary" disabled={!chosen.length || busy || (lotOn && lotAmt === '')} onClick={create}><Icon name="print" size={16} /> {busy ? 'Creating…' : `Create PO & print (${chosen.length})`}</button>
@@ -315,7 +333,7 @@ export function VendorPoPanel({ jobId, vendorId, poId, onClose }) {
           {lotOn && chosen.length > 0 && lotAmt !== '' && <LotShares rows={chosen} lot={{ amount: num(lotAmt) }} jobById={jobById} preview />}
         </div>
 
-        <PoDoc poNum={null} vendor={vendorById[vid]} rows={previewRows} lot={lot} total={total} settings={settings} partById={partById} mainPhotoByPart={mainPhotoByPart} jobById={jobById} />
+        <PoDoc date={newPoDate} poNum={null} vendor={vendorById[vid]} rows={previewRows} lot={lot} total={total} settings={settings} partById={partById} mainPhotoByPart={mainPhotoByPart} jobById={jobById} />
       </div>
     </div>
   )

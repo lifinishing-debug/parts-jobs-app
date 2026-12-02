@@ -21,25 +21,29 @@ const check = ({ data, error }) => {
   return data
 }
 
-const CONTACT = 'contact_name, phone, email, address, city, state, zip'
+const CONTACT = 'contact_name, phone, email, emails, address, city, state, zip'
 
 const DataContext = createContext(null)
 
 export function DataProvider({ children }) {
-  const [state, setState] = useState({ customers: [], vendors: [], parts: [], jobs: [], lines: [], lots: [], photos: [], pos: [], finishes: [], settings: {}, loaded: false, error: null })
+  const [state, setState] = useState({ customers: [], vendors: [], parts: [], jobs: [], lines: [], lots: [], photos: [], pos: [], finishes: [], stages: [], bitems: [], bentries: [], bdays: [], settings: {}, loaded: false, error: null })
 
   const reload = useCallback(async () => {
     try {
-      const [customers, vendors, parts, jobs, lines, lots, photos, pos, finishes, settingsRows] = await Promise.all([
+      const [customers, vendors, parts, jobs, lines, lots, photos, pos, finishes, stages, bitems, bentries, bdays, settingsRows] = await Promise.all([
         fetchAll('customers', `id, name, notes, ${CONTACT}, created_at`),
-        fetchAll('vendors', `id, name, notes, ${CONTACT}, created_at`),
+        fetchAll('vendors', `id, name, short_name, notes, ${CONTACT}, created_at`),
         fetchAll('parts', 'id, part_number, finish, notes, customer_price, vendor_price, usual_partner_id, customer_id, created_at'),
-        fetchAll('jobs', 'id, job_number, customer_id, customer_po, partner_id, status, notes, customer_total, vendor_total, created_at, updated_at'),
-        fetchAll('job_parts', 'id, job_id, part_id, quantity, customer_price, vendor_price, vendor_id, finish, hot, price_type, cost_type, vendor_lot_id, vendor_po_id, created_at'),
+        fetchAll('jobs', 'id, job_number, customer_id, customer_po, partner_id, status, notes, customer_total, vendor_total, due_date, paper_date, created_at, updated_at'),
+        fetchAll('job_parts', 'id, job_id, part_id, quantity, customer_price, vendor_price, vendor_id, finish, hot, price_type, cost_type, vendor_lot_id, vendor_po_id, due_date, created_at'),
         fetchAll('job_vendor_lots', 'id, job_id, vendor_id, amount, note, po_id, created_at'),
         fetchAll('part_photos', 'id, part_id, storage_path, caption, is_main, created_at'),
-        fetchAll('vendor_pos', 'id, po_number, job_id, vendor_id, total, status, created_at'),
-        fetchAll('finishes', 'id, name, created_at'),
+        fetchAll('vendor_pos', 'id, po_number, job_id, vendor_id, total, status, po_date, created_at'),
+        fetchAll('finishes', 'id, name, short_name, created_at'),
+        fetchAll('board_stages', 'id, key, name, color, dashed, sort, created_at'),
+        fetchAll('board_items', 'id, job_part_id, stage_id, loc, vendor_id, day, slot, updated_at', 'updated_at'),
+        fetchAll('board_entries', 'id, kind, vendor_id, label, day, slot, repeat, created_at'),
+        fetchAll('board_days', 'day, slots', 'day'),
         supabase.from('app_settings').select('*').limit(1).then(check),
       ])
       customers.sort((a, b) => a.name.localeCompare(b.name))
@@ -47,6 +51,7 @@ export function DataProvider({ children }) {
       parts.sort((a, b) => a.part_number.localeCompare(b.part_number, undefined, { numeric: true }))
       photos.sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
       finishes.sort((a, b) => a.name.localeCompare(b.name))
+      stages.sort((a, b) => a.sort - b.sort || new Date(a.created_at) - new Date(b.created_at))
       // Older lines without their own vendor fall back to the job's old "main partner"
       const jobPartner = Object.fromEntries(jobs.map(j => [j.id, j.partner_id]))
       lines.forEach(l => { l.vid = l.vendor_id || jobPartner[l.job_id] || null })
@@ -57,7 +62,7 @@ export function DataProvider({ children }) {
         const q = inLot.reduce((s, l) => s + (l.quantity || 0), 0)
         inLot.forEach(l => { l.share = (Number(lot.amount) || 0) * (w > 0 ? ((l.quantity || 0) * (Number(l.vendor_price) || 0)) / w : q ? (l.quantity || 0) / q : 0) })
       })
-      setState({ customers, vendors, parts, jobs, lines, lots, photos, pos, finishes, settings: settingsRows[0] || {}, loaded: true, error: null })
+      setState({ customers, vendors, parts, jobs, lines, lots, photos, pos, finishes, stages, bitems, bentries, bdays, settings: settingsRows[0] || {}, loaded: true, error: null })
     } catch (error) {
       setState(s => ({ ...s, loaded: true, error }))
     }
@@ -83,6 +88,10 @@ export function DataProvider({ children }) {
       partById: byId(state.parts),
       jobById: byId(state.jobs),
       lotById: byId(state.lots),
+      lineById: byId(state.lines),
+      stageById: byId(state.stages),
+      stageByKey: Object.fromEntries(state.stages.filter(x => x.key).map(x => [x.key, x])),
+      finishShort: Object.fromEntries(state.finishes.filter(f => f.short_name).map(f => [f.name.trim().toLowerCase(), f.short_name])),
       mainPhotoByPart,
       hotJobs,
     }
@@ -201,13 +210,57 @@ export const api = {
     check(await supabase.from('finishes').delete().eq('id', id))
   },
 
+  /* Parts Board: separate from jobs (only HOT, on the job line, is shared) */
+  async boardItem(id, fields) {
+    check(await supabase.from('board_items').update({ ...fields, updated_at: new Date().toISOString() }).eq('id', id))
+  },
+  async boardEntry(id, fields) {
+    return check(id
+      ? await supabase.from('board_entries').update(fields).eq('id', id).select().single()
+      : await supabase.from('board_entries').insert(fields).select().single())
+  },
+  async deleteBoardEntry(id) {
+    check(await supabase.from('board_entries').delete().eq('id', id))
+  },
+  async setDaySlots(day, slots) {
+    check(await supabase.from('board_days').upsert({ day, slots }))
+  },
+  // Many slot moves at once (when entries slide down to make room)
+  async moveSlots(itemMoves, entryMoves) {
+    for (const m of itemMoves) check(await supabase.from('board_items').update({ loc: 'day', day: m.day, slot: m.slot, vendor_id: null, updated_at: new Date().toISOString() }).eq('id', m.id))
+    for (const m of entryMoves) check(await supabase.from('board_entries').update({ day: m.day, slot: m.slot }).eq('id', m.id))
+  },
+  async saveStage(id, fields) {
+    return check(id
+      ? await supabase.from('board_stages').update(fields).eq('id', id).select().single()
+      : await supabase.from('board_stages').insert(fields).select().single())
+  },
+  async deleteStage(id) {
+    check(await supabase.from('board_stages').delete().eq('id', id))
+  },
+  async setLineHot(lineId, hot) {
+    check(await supabase.from('job_parts').update({ hot }).eq('id', lineId))
+  },
+  async finishShort(id, short_name) {
+    check(await supabase.from('finishes').update({ short_name: (short_name || '').trim() || null }).eq('id', id))
+  },
+  async vendorShort(id, short_name) {
+    check(await supabase.from('vendors').update({ short_name: (short_name || '').trim() || null }).eq('id', id))
+  },
+  async setPaperDate(jobId, paper_date) {
+    check(await supabase.from('jobs').update({ paper_date }).eq('id', jobId))
+  },
+  async setPoDate(poId, po_date) {
+    check(await supabase.from('vendor_pos').update({ po_date }).eq('id', poId))
+  },
+
   /* settings and vendor POs */
   async saveSettings(fields) {
     check(await supabase.from('app_settings').update({ ...clean(fields), updated_at: new Date().toISOString() }).eq('id', 1))
   },
   /* vendor POs: lines from any jobs going to one vendor, with an optional lot charge */
-  async createPo({ vendorId, lineIds, lot, total, snapshot }) {
-    const po = check(await supabase.from('vendor_pos').insert({ vendor_id: vendorId, total, lines: snapshot, status: 'open' }).select().single())
+  async createPo({ vendorId, lineIds, lot, total, snapshot, poDate }) {
+    const po = check(await supabase.from('vendor_pos').insert({ vendor_id: vendorId, total, lines: snapshot, status: 'open', po_date: poDate || null }).select().single())
     if (lot) {
       const row = check(await supabase.from('job_vendor_lots').insert({ vendor_id: vendorId, amount: lot.amount, note: (lot.note || '').trim() || null, po_id: po.id }).select().single())
       check(await supabase.from('job_parts').update({ cost_type: 'group', vendor_lot_id: row.id }).in('id', lineIds))

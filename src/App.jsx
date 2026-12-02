@@ -3,11 +3,13 @@ import { DataProvider, useData } from './lib/data'
 import { matches, money0 } from './lib/format'
 import { HotTag, Icon, Pill, Thumb, UIContext, useUI } from './components/ui'
 import JobsPage from './components/JobsPage'
-import { Dashboard, PartsPage, CustomersPage, VendorsPage, ProfitPage, SettingsPage } from './components/Pages'
+import { PartsPage, CustomersPage, VendorsPage, ProfitPage, SettingsPage } from './components/Pages'
 import { JobForm, AddLinesPanel, EditLinePanel } from './components/JobPanels'
 import { PartPanel, PartForm } from './components/PartPanels'
 import { CustomerPanel, CustomerForm, VendorPanel, VendorForm } from './components/PeoplePanels'
 import PrintPanel, { VendorPoPanel } from './components/PrintDocs'
+import Board from './components/Board'
+import Driver from './components/Driver'
 import './App.css'
 
 const NAV = [
@@ -27,13 +29,16 @@ const PANELS = {
   'vendor-form': VendorForm,
 }
 
+const DRIVER_UI = { toast: () => {}, openPanel: () => {}, closeTop: () => {}, showJob: () => {} }
+
 export default function App() {
-  return <DataProvider><Shell /></DataProvider>
+  const driver = typeof window !== 'undefined' && window.location.pathname.replace(/\/+$/, '') === '/driver'
+  return <DataProvider>{driver ? <UIContext.Provider value={DRIVER_UI}><Driver /></UIContext.Provider> : <Shell />}</DataProvider>
 }
 
 function Shell() {
   const data = useData()
-  const [page, setPage] = useState('jobs')
+  const [page, setPage] = useState('dashboard')
   const [jobId, setJobId] = useState(null)
   const [jobFilter, setJobFilter] = useState('open')
   const [panels, setPanels] = useState([])
@@ -104,7 +109,7 @@ function Shell() {
           )}
           {data.loaded && !data.error && (
             <>
-              {page === 'dashboard' && <Dashboard />}
+              {page === 'dashboard' && <Board />}
               {page === 'jobs' && <JobsPage selectedId={jobId} setSelectedId={setJobId} filter={jobFilter} setFilter={setJobFilter} />}
               {page === 'customers' && <CustomersPage />}
               {page === 'vendors' && <VendorsPage />}

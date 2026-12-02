@@ -6,7 +6,7 @@ import { FinishInput, Icon, PriceInput, Thumb, useUI } from './ui'
 
 export const blankLine = () => ({
   key: Math.random().toString(36).slice(2), part_id: '', quantity: '1', finish: '', hot: false,
-  price_type: 'each', customer_price: '', vendor_id: '', cost_type: 'each', vendor_price: '',
+  price_type: 'each', customer_price: '', vendor_id: '', cost_type: 'each', vendor_price: '', due_date: '',
 })
 
 export const toRow = l => ({
@@ -19,6 +19,7 @@ export const toRow = l => ({
   hot: !!l.hot,
   price_type: l.price_type || 'each',
   cost_type: l.cost_type === 'lot' ? 'lot' : 'each',
+  due_date: l.due_date || null,
 })
 
 const str = v => (v === '' || v === null || v === undefined ? '' : String(v))
@@ -66,9 +67,7 @@ export default function LineEditor({ lines, setLines, customerId }) {
               </div>
             </div>
             <div className="field"><label>Qty (pieces)</label><input type="number" min="1" inputMode="numeric" value={l.quantity} onChange={e => update(l.key, { quantity: e.target.value })} /></div>
-            <div className="field"><label>Rush</label>
-              <label className={'hotcheck' + (l.hot ? ' on' : '')}><input type="checkbox" checked={!!l.hot} onChange={e => update(l.key, { hot: e.target.checked })} /> <Icon name="flame" size={14} /> HOT</label>
-            </div>
+            <div className="field"><label>Due date</label><input type="date" value={l.due_date || ''} onChange={e => update(l.key, { due_date: e.target.value })} /></div>
             <div className="field span2"><label>Finish</label><FinishInput value={l.finish} options={finishes} onChange={v => update(l.key, { finish: v })} /></div>
             <div className="field span2"><label>Cust Price</label>
               <PriceInput type={l.price_type} onType={v => update(l.key, { price_type: v })} value={l.customer_price} onValue={v => update(l.key, { customer_price: v })} />
@@ -82,6 +81,10 @@ export default function LineEditor({ lines, setLines, customerId }) {
             <div className="field span2"><label>Vendor Cost</label>
               <PriceInput type={l.cost_type} onType={v => update(l.key, { cost_type: v })} value={l.vendor_price} onValue={v => update(l.key, { vendor_price: v })} />
             </div>
+            <div className="field"><label>Rush</label>
+              <label className={'hotcheck' + (l.hot ? ' on' : '')}><input type="checkbox" checked={!!l.hot} onChange={e => update(l.key, { hot: e.target.checked })} /> <Icon name="flame" size={14} /> HOT</label>
+            </div>
+            <div className="field"><label>Vendor Amt</label><div className="readval">{money(vendAmt({ ...l, quantity: parseInt(l.quantity) || 0 }))}</div></div>
           </div>
           <div className="leside">
             <div className="muted small">Line</div>

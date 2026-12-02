@@ -4,6 +4,11 @@ import { vendAmt } from '../lib/calc'
 import { dateFmt, money, money0, pct } from '../lib/format'
 import { addressLines, Drawer, Empty, Field, HotTag, Icon, Pill, Stat, Thumb, useUI } from './ui'
 
+const emailsOf = r => {
+  const list = (Array.isArray(r.emails) ? r.emails : []).filter(e => e?.email)
+  return list.length ? list : r.email ? [{ email: r.email, label: '' }] : []
+}
+
 function ContactBlock({ r }) {
   const addr = addressLines(r)
   const any = r.contact_name || r.phone || r.email || addr.length || r.notes
@@ -12,7 +17,9 @@ function ContactBlock({ r }) {
     <div className="info flush">
       <div><div className="k">Contact</div><div className="v">{r.contact_name || '—'}</div></div>
       <div><div className="k">Phone</div><div className="v">{r.phone ? <a className="link" href={'tel:' + r.phone}>{r.phone}</a> : '—'}</div></div>
-      <div><div className="k">Email</div><div className="v">{r.email ? <a className="link" href={'mailto:' + r.email}>{r.email}</a> : '—'}</div></div>
+      <div className="full"><div className="k">Email</div><div className="v">{emailsOf(r).length
+        ? emailsOf(r).map((e, i) => <div key={i}><a className="link" href={'mailto:' + e.email}>{e.email}</a>{e.label ? <span className="muted small"> · {e.label}</span> : null}{i === 0 && emailsOf(r).length > 1 ? <span className="muted small"> · prints</span> : null}</div>)
+        : '—'}</div></div>
       <div className="full"><div className="k">Address</div><div className="v">{addr.length ? addr.join(', ') : '—'}</div></div>
       {r.notes && <div className="full"><div className="k">Notes</div><div className="v note">{r.notes}</div></div>}
     </div>
@@ -191,8 +198,11 @@ function ContactForm({ kind, id, level, onClose, onSaved }) {
   const rec = id ? (isCust ? data.customerById : data.vendorById)[id] : null
   const list = isCust ? data.customers : data.vendors
   const { toast } = useUI()
-  const keys = ['name', 'contact_name', 'phone', 'email', 'address', 'city', 'state', 'zip', 'notes']
+  const keys = ['name', 'contact_name', 'phone', 'address', 'city', 'state', 'zip', 'notes']
   const [f, setF] = useState(Object.fromEntries(keys.map(k => [k, rec?.[k] ?? ''])))
+  const [emails, setEmails] = useState(() => { const l = rec ? emailsOf(rec).map(e => ({ email: e.email, label: e.label || '' })) : []; return l.length ? l : [{ email: '', label: '' }] })
+  const setEmail = (i, k) => e => setEmails(es => es.map((x, j) => (j === i ? { ...x, [k]: e.target.value } : x)))
+  const moveEmail = i => setEmails(es => { const n = [...es]; [n[i - 1], n[i]] = [n[i], n[i - 1]]; return n })
   const [saving, setSaving] = useState(false)
   const set = k => e => setF({ ...f, [k]: e.target.value })
   const dupe = list.some(x => x.id !== id && x.name.trim().toLowerCase() === f.name.trim().toLowerCase())
@@ -201,7 +211,8 @@ function ContactForm({ kind, id, level, onClose, onSaved }) {
   const save = async () => {
     setSaving(true)
     try {
-      const saved = await (isCust ? api.saveCustomer : api.saveVendor)(id, f)
+      const list = emails.map(e => ({ email: e.email.trim(), label: e.label.trim() })).filter(e => e.email)
+      const saved = await (isCust ? api.saveCustomer : api.saveVendor)(id, { ...f, emails: list, email: list[0]?.email || null })
       await data.reload()
       toast(`${saved.name} saved`)
       onClose()
@@ -223,7 +234,17 @@ function ContactForm({ kind, id, level, onClose, onSaved }) {
         <Field label={isCust ? 'Company name' : 'Vendor name'} required full hint={dupe ? `There’s already a ${label} with this name.` : null}><input value={f.name} onChange={set('name')} autoFocus /></Field>
         <Field label="Contact name"><input value={f.contact_name} onChange={set('contact_name')} /></Field>
         <Field label="Phone"><input type="tel" value={f.phone} onChange={set('phone')} /></Field>
-        <Field label="Email" full><input type="email" value={f.email} onChange={set('email')} /></Field>
+        <Field label="Emails" full hint="The first email prints on paperwork. Use ↑ to move one to the top.">
+          {emails.map((e, i) => (
+            <div key={i} className="emailrow">
+              <input type="email" aria-label={`Email ${i + 1}`} value={e.email} onChange={setEmail(i, 'email')} placeholder="name@company.com" />
+              <input aria-label={`Email ${i + 1} label`} value={e.label} onChange={setEmail(i, 'label')} placeholder="Label, e.g. Billing" />
+              {i > 0 ? <button type="button" className="iconbtn" title="Move up (the top email prints)" onClick={() => moveEmail(i)}>↑</button> : <span className="emailmain">Prints</span>}
+              <button type="button" className="iconbtn" title="Remove email" onClick={() => setEmails(es => (es.length > 1 ? es.filter((_, j) => j !== i) : [{ email: '', label: '' }]))}><Icon name="trash" size={15} /></button>
+            </div>
+          ))}
+          <button type="button" className="btn ghost small" style={{ paddingLeft: 0 }} onClick={() => setEmails(es => [...es, { email: '', label: '' }])}><Icon name="plus" size={14} /> Add email</button>
+        </Field>
         <Field label="Street address" full><input value={f.address} onChange={set('address')} /></Field>
         <Field label="City"><input value={f.city} onChange={set('city')} /></Field>
         <div className="formgrid" style={{ gap: 12 }}>

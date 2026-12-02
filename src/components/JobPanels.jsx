@@ -60,7 +60,7 @@ export function JobForm({ id, presetCustomer, level, onClose }) {
           </div>
         </Field>
         <Field label="Customer PO"><input value={f.customer_po} onChange={set('customer_po')} placeholder="e.g. PO-88420" /></Field>
-        <Field label="Job notes" full><textarea value={f.notes} onChange={set('notes')} placeholder="Due date, pickup, anything about this job…" style={{ height: 64 }} /></Field>
+        <Field label="Job notes" full><textarea value={f.notes} onChange={set('notes')} placeholder="Pickup, anything about this job…" style={{ height: 64 }} /></Field>
       </div>
       {!id && (
         <>
@@ -134,6 +134,7 @@ export function EditLinePanel({ lineId, level, onClose }) {
         hot: !!f.hot,
         price_type: f.price_type,
         cost_type: f.cost_type,
+        due_date: f.due_date || null,
       })
       await reload()
       toast('Line saved, totals updated')
@@ -152,6 +153,7 @@ export function EditLinePanel({ lineId, level, onClose }) {
       </>}>
       <div className="formgrid">
         <Field label="Qty (pieces)"><input type="number" min="1" inputMode="numeric" value={f.quantity} onChange={set('quantity')} autoFocus /></Field>
+        <Field label="Due date"><input type="date" value={f.due_date || ''} onChange={e => set('due_date')(e.target.value)} /></Field>
         <Field label="Rush"><label className={'hotcheck' + (f.hot ? ' on' : '')}><input type="checkbox" checked={!!f.hot} onChange={e => set('hot')(e.target.checked)} /> <Icon name="flame" size={14} /> HOT</label></Field>
         <Field label="Finish" full><FinishInput value={f.finish} options={finishesFrom(data)} onChange={set('finish')} /></Field>
         <Field label="Cust Price" full hint={f.price_type === 'lot' ? `Lot total for ${preview.quantity.toLocaleString()} pcs` : null}>
