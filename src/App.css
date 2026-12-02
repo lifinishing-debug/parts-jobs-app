@@ -409,7 +409,7 @@ table.grid tfoot td{font-weight:700;border-bottom:0;border-top:2px solid var(--b
 .bcardwrap{position:relative}
 .bcard{width:100%;border:1px solid;border-radius:4px;text-align:left;padding:2px 5px;cursor:grab;display:flex;align-items:center;gap:4px;line-height:1.2;font-family:inherit}
 .bcard .hottag{padding:0 5px;font-size:10px;flex:none}
-.bcardtext{flex:1;min-width:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word}
+.bcardtext{flex:1;min-width:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;word-break:break-word}
 .bpool .bcard,.bvendorbody .bcard{min-height:28px;font-size:13px}
 .bentry{border:1px solid;border-radius:4px;padding:2px 5px;display:flex;align-items:center;gap:4px;cursor:grab;line-height:1.2}
 .bentry button{border:0;background:transparent;color:inherit;opacity:.5;cursor:pointer;padding:0 2px;font-size:14px}
@@ -463,3 +463,7 @@ table.grid tfoot td{font-weight:700;border-bottom:0;border-top:2px solid var(--b
 .emailrow{display:grid;grid-template-columns:1.4fr 1fr 52px 34px;gap:6px;align-items:center;margin-bottom:6px}
 .emailrow input{width:100%}
 .emailmain{font-size:11px;font-weight:700;color:var(--green-d);text-align:center}
+
+/* board text bold, same weight on parts, stops and personal items */
+.bcard,.bentry,.bdone span{font-weight:700}
+.bpo{flex:none;font-size:10px;font-weight:800;background:rgba(255,255,255,.85);color:#393a3d;border:1px solid rgba(0,0,0,.25);border-radius:3px;padding:0 4px;white-space:nowrap}

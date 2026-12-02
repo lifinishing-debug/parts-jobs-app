@@ -31,8 +31,8 @@ export const finishShortOf = (finish, data) => {
 
 export const dueOf = (line, job) => line?.due_date || job?.due_date || null
 
-// "York: 114 CA 11/30 14448" like the old calendar entries
-export function partLabel(line, data, { withJob = true } = {}) {
+// "York: 114 CA 11/30 14448 PO 1002" like the old calendar entries (PO only on the office board)
+export function partLabel(line, data, { withJob = true, withPo = false } = {}) {
   const job = data.jobById[line.job_id]
   const part = data.partById[line.part_id]
   const cust = data.customerById[job?.customer_id]
@@ -44,6 +44,7 @@ export function partLabel(line, data, { withJob = true } = {}) {
     finishShortOf(line.finish || part?.finish, data),
     due ? md(due) : '',
     withJob ? job?.job_number : '',
+    withPo && line.vendor_po_id ? `PO ${data.pos?.find(p => p.id === line.vendor_po_id)?.po_number ?? ''}`.trim() : '',
   ]
   return bits.filter(Boolean).join(' ')
 }

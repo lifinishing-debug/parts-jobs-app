@@ -130,6 +130,8 @@ export default function Board() {
   })
   const notDelivered = it => moveItem(it.id, { stage_id: (stageByKey.ready || stageByKey.atv || stages.find(s => s.key !== 'new' && s.key !== 'done') || newStage).id })
 
+  const poNum = l => (l.vendor_po_id ? data.pos.find(p => p.id === l.vendor_po_id)?.po_number : null)
+
   /* ---------- rendering ---------- */
   const PartCard = ({ it, compact, h, fs }) => {
     const L = stageLook(it.stage)
@@ -138,13 +140,14 @@ export default function Board() {
       <div className="bcardwrap">
         <button className="bcard" draggable onDragStart={startDrag('item', it.id)} onClick={() => setMenu(open ? null : it.id)}
           style={{ background: L.bg, color: L.fg, borderColor: L.border, borderStyle: L.style, minHeight: h, fontSize: fs }}
-          title={partLabel(it.line, data) + ' · ' + L.name}>
+          title={partLabel(it.line, data, { withPo: true }) + ' · ' + L.name}>
           <span className="bcardtext">{partLabel(it.line, data, { withJob: !compact })}</span>
+          {poNum(it.line) && <span className="bpo">PO {poNum(it.line)}</span>}
           {it.line.hot && <HotTag />}
         </button>
         {open && (
           <div className="bmenu" onMouseLeave={() => setMenu(null)}>
-            <div className="bmenuhead">{partLabel(it.line, data)}</div>
+            <div className="bmenuhead">{partLabel(it.line, data, { withPo: true })}</div>
             {stages.filter(s => s.id !== it.stage?.id).map(s => {
               const S = stageLook(s)
               return <button key={s.id} className="bstage" style={{ background: S.bg, color: S.fg, borderColor: S.border, borderStyle: S.style }} onClick={() => setStage(it, s)}>{s.name}</button>
@@ -270,7 +273,7 @@ export default function Board() {
           <div className="bdeliveredlist">
             {delivered.map(it => (
               <div key={it.id} className="bdone">
-                <span>✓ {partLabel(it.line, data)}</span>
+                <span>✓ {partLabel(it.line, data, { withPo: true })}</span>
                 <button className="btn ghost small" onClick={() => notDelivered(it)}>Not delivered</button>
                 <button className="btn ghost small" onClick={() => clearItems([it])}>Clear</button>
               </div>
