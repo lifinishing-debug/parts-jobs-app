@@ -70,7 +70,7 @@ export default function LineEditor({ lines, setLines, customerId }) {
               <label className={'hotcheck' + (l.hot ? ' on' : '')}><input type="checkbox" checked={!!l.hot} onChange={e => update(l.key, { hot: e.target.checked })} /> <Icon name="flame" size={14} /> HOT</label>
             </div>
             <div className="field span2"><label>Finish</label><FinishInput value={l.finish} options={finishes} onChange={v => update(l.key, { finish: v })} /></div>
-            <div className="field span2"><label>Customer price</label>
+            <div className="field span2"><label>Cust Price</label>
               <PriceInput type={l.price_type} onType={v => update(l.key, { price_type: v })} value={l.customer_price} onValue={v => update(l.key, { customer_price: v })} />
             </div>
             <div className="field span2"><label>Vendor</label>
@@ -79,7 +79,7 @@ export default function LineEditor({ lines, setLines, customerId }) {
                 {vendors.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
               </select>
             </div>
-            <div className="field span2"><label>Vendor cost</label>
+            <div className="field span2"><label>Vendor Cost</label>
               <PriceInput type={l.cost_type} onType={v => update(l.key, { cost_type: v })} value={l.vendor_price} onValue={v => update(l.key, { vendor_price: v })} />
             </div>
           </div>
@@ -93,9 +93,9 @@ export default function LineEditor({ lines, setLines, customerId }) {
       <div className="lefoot">
         <button className="btn ghost" onClick={() => setLines(ls => [...ls, blankLine()])}><Icon name="plus" size={16} /> Add another part</button>
         <div className="spacer" />
-        <span className="muted">Customer {money(custTotal)} · Vendor {money(vendTotal)} · Margin <b>{money(custTotal - vendTotal)}</b></span>
+        <span className="muted">Cust Total {money(custTotal)} · Vendor Total {money(vendTotal)} · Margin <b>{money(custTotal - vendTotal)}</b></span>
       </div>
-      <p className="muted small">To cover several parts with one vendor charge, save the job, then use “Vendor lot” on the job.</p>
+      <p className="muted small">To send parts from several jobs on one PO (with or without a lot charge), use Create PO on the vendor’s page or Vendor PO on a job.</p>
     </div>
   )
 }

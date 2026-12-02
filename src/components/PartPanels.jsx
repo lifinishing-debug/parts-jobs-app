@@ -7,14 +7,14 @@ import { Drawer, Empty, Field, FinishInput, HotTag, Icon, Pill, Stat, Thumb, use
 import Photos from './Photos'
 
 const priceCell = l => (l.price_type === 'lot' ? `Lot ${money(l.customer_price)}` : unit(l.customer_price))
-const costCell = (l, lotById) =>
-  l.cost_type === 'group' ? `In vendor lot ${money(lotById[l.vendor_lot_id]?.amount)}` : l.cost_type === 'lot' ? `Lot ${money(l.vendor_price)}` : unit(l.vendor_price)
+const costCell = l =>
+  l.cost_type === 'group' ? `Lot share ${money(l.share)}` : l.cost_type === 'lot' ? `Lot ${money(l.vendor_price)}` : unit(l.vendor_price)
 const has = v => v !== null && v !== undefined && v !== ''
 
 /* Everything about one part: its prices, notes and photos, and full job history (past and current) */
 export function PartPanel({ id, level, onClose }) {
   const data = useData()
-  const { partById, customerById, vendorById, lotById, photos, mainPhotoByPart, reload } = data
+  const { partById, customerById, vendorById, photos, mainPhotoByPart, reload } = data
   const { openPanel, showJob, toast } = useUI()
   const [editNotes, setEditNotes] = useState(null)
   const part = partById[id]
@@ -48,8 +48,8 @@ export function PartPanel({ id, level, onClose }) {
         <button className="btn primary" onClick={() => openPanel({ type: 'job-form', presetCustomer: part.customer_id })}>New job</button>
       </>}>
       <div className="stats four flush">
-        <Stat k="Customer price" v={has(part.customer_price) ? unit(part.customer_price) : '—'} s={s.price ? `Range ${unit(s.price.low)} – ${unit(s.price.high)}` : 'Not run yet'} />
-        <Stat k="Vendor price" v={has(part.vendor_price) ? unit(part.vendor_price) : '—'} s={s.cost1 ? `Range ${unit(s.cost1.low)} – ${unit(s.cost1.high)}` : ''} />
+        <Stat k="Cust Price" v={has(part.customer_price) ? unit(part.customer_price) : '—'} s={s.price ? `Range ${unit(s.price.low)} – ${unit(s.price.high)}` : 'Not run yet'} />
+        <Stat k="Vendor Cost" v={has(part.vendor_price) ? unit(part.vendor_price) : '—'} s={s.cost1 ? `Range ${unit(s.cost1.low)} – ${unit(s.cost1.high)}` : ''} />
         <Stat k="Margin each" v={m != null ? unit(m) : '—'} color={m == null || m >= 0 ? 'var(--green-d)' : 'var(--red)'} s={m != null ? pct(m, part.customer_price) + '%' : ''} />
         <Stat k="Times run" v={s.jobs} s={`${s.qty.toLocaleString()} pcs total${s.openQty ? `, ${s.openQty.toLocaleString()} open now` : ''}`} />
       </div>
@@ -73,13 +73,13 @@ export function PartPanel({ id, level, onClose }) {
         <div style={{ marginTop: 14 }}><Photos partId={id} /></div>
       </div>
 
-      <h4 className="sectionhead">History ({hist.length}) <span className="muted small" style={{ fontWeight: 400 }}>· billed {money0(s.rev)}, vendor cost {money0(s.cost)}{s.hasGroup ? ' (excl. vendor lots)' : ''}</span></h4>
+      <h4 className="sectionhead">History ({hist.length}) <span className="muted small" style={{ fontWeight: 400 }}>· Cust Total {money0(s.rev)}, Vendor Total {money0(s.cost)}</span></h4>
       <div className="tablewrap">
         <table className="grid">
-          <thead><tr><th>Date</th><th>Job</th><th>Status</th><th>Customer / PO</th><th className="num">Qty</th><th>Finish</th><th className="num">Price</th><th>Vendor</th><th className="num">Cost</th><th className="num">Line total</th></tr></thead>
+          <thead><tr><th>Date</th><th>Job</th><th>Status</th><th>Customer / PO</th><th className="num">Qty</th><th>Finish</th><th className="num">Cust Price</th><th>Vendor</th><th className="num">Vendor Cost</th><th className="num">Line total</th></tr></thead>
           <tbody>
             {hist.map(l => (
-              <tr key={l.id} className={'click' + (l.hot ? ' hotrow' : '')} onClick={() => showJob(l.job_id)}>
+              <tr key={l.id} className="click" onClick={() => showJob(l.job_id)}>
                 <td>{dateFmt(l.job.created_at)}</td>
                 <td className="link">{l.job.job_number} {l.hot && <HotTag />}</td>
                 <td><Pill status={l.job.status} /></td>
@@ -88,7 +88,7 @@ export function PartPanel({ id, level, onClose }) {
                 <td>{l.finish || part.finish || '—'}</td>
                 <td className="num">{priceCell(l)}</td>
                 <td>{vendorById[l.vid]?.name || '—'}</td>
-                <td className="num">{costCell(l, lotById)}</td>
+                <td className="num">{costCell(l)}</td>
                 <td className="num">{money(custAmt(l))}</td>
               </tr>
             ))}
@@ -164,8 +164,8 @@ export function PartForm({ id, customerId, level, onClose, onSaved }) {
             {vendors.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
           </select>
         </Field>
-        <Field label="Customer price each" hint="Starting price on new jobs."><input type="number" step="0.001" inputMode="decimal" value={f.customer_price} onChange={set('customer_price')} placeholder="0.00" /></Field>
-        <Field label="Vendor price each" hint="Starting vendor cost on new jobs and POs."><input type="number" step="0.001" inputMode="decimal" value={f.vendor_price} onChange={set('vendor_price')} placeholder="0.00" /></Field>
+        <Field label="Cust Price each" hint="Starting price on new jobs."><input type="number" step="0.001" inputMode="decimal" value={f.customer_price} onChange={set('customer_price')} placeholder="0.00" /></Field>
+        <Field label="Vendor Cost each" hint="Starting vendor cost on new jobs and POs."><input type="number" step="0.001" inputMode="decimal" value={f.vendor_price} onChange={set('vendor_price')} placeholder="0.00" /></Field>
         <Field label="Notes" full hint="Shown on the part and printed on vendor POs."><textarea value={f.notes} onChange={set('notes')} placeholder="Masking, racking, packing…" /></Field>
       </div>
       {id

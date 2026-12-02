@@ -4,7 +4,7 @@ import { matches, money0 } from './lib/format'
 import { HotTag, Icon, Pill, Thumb, UIContext, useUI } from './components/ui'
 import JobsPage from './components/JobsPage'
 import { Dashboard, PartsPage, CustomersPage, VendorsPage, ProfitPage, SettingsPage } from './components/Pages'
-import { JobForm, AddLinesPanel, VendorLotPanel, EditLinePanel } from './components/JobPanels'
+import { JobForm, AddLinesPanel, EditLinePanel } from './components/JobPanels'
 import { PartPanel, PartForm } from './components/PartPanels'
 import { CustomerPanel, CustomerForm, VendorPanel, VendorForm } from './components/PeoplePanels'
 import PrintPanel, { VendorPoPanel } from './components/PrintDocs'
@@ -18,7 +18,6 @@ const NAV = [
 const PANELS = {
   'job-form': JobForm,
   'add-lines': AddLinesPanel,
-  'vendor-lot': VendorLotPanel,
   'edit-line': EditLinePanel,
   part: PartPanel,
   'part-form': PartForm,

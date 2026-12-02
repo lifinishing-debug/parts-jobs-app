@@ -35,10 +35,10 @@ export function DataProvider({ children }) {
         fetchAll('vendors', `id, name, notes, ${CONTACT}, created_at`),
         fetchAll('parts', 'id, part_number, finish, notes, customer_price, vendor_price, usual_partner_id, customer_id, created_at'),
         fetchAll('jobs', 'id, job_number, customer_id, customer_po, partner_id, status, notes, customer_total, vendor_total, created_at, updated_at'),
-        fetchAll('job_parts', 'id, job_id, part_id, quantity, customer_price, vendor_price, vendor_id, finish, hot, price_type, cost_type, vendor_lot_id, created_at'),
-        fetchAll('job_vendor_lots', 'id, job_id, vendor_id, amount, note, created_at'),
+        fetchAll('job_parts', 'id, job_id, part_id, quantity, customer_price, vendor_price, vendor_id, finish, hot, price_type, cost_type, vendor_lot_id, vendor_po_id, created_at'),
+        fetchAll('job_vendor_lots', 'id, job_id, vendor_id, amount, note, po_id, created_at'),
         fetchAll('part_photos', 'id, part_id, storage_path, caption, is_main, created_at'),
-        fetchAll('vendor_pos', 'id, po_number, job_id, vendor_id, total, created_at'),
+        fetchAll('vendor_pos', 'id, po_number, job_id, vendor_id, total, status, created_at'),
         fetchAll('finishes', 'id, name, created_at'),
         supabase.from('app_settings').select('*').limit(1).then(check),
       ])
@@ -50,6 +50,13 @@ export function DataProvider({ children }) {
       // Older lines without their own vendor fall back to the job's old "main partner"
       const jobPartner = Object.fromEntries(jobs.map(j => [j.id, j.partner_id]))
       lines.forEach(l => { l.vid = l.vendor_id || jobPartner[l.job_id] || null })
+      // Each line's share of its lot charge (same rule as the database): by normal vendor cost, or by pieces
+      lots.forEach(lot => {
+        const inLot = lines.filter(l => l.vendor_lot_id === lot.id)
+        const w = inLot.reduce((s, l) => s + (l.quantity || 0) * (Number(l.vendor_price) || 0), 0)
+        const q = inLot.reduce((s, l) => s + (l.quantity || 0), 0)
+        inLot.forEach(l => { l.share = (Number(lot.amount) || 0) * (w > 0 ? ((l.quantity || 0) * (Number(l.vendor_price) || 0)) / w : q ? (l.quantity || 0) / q : 0) })
+      })
       setState({ customers, vendors, parts, jobs, lines, lots, photos, pos, finishes, settings: settingsRows[0] || {}, loaded: true, error: null })
     } catch (error) {
       setState(s => ({ ...s, loaded: true, error }))
@@ -156,27 +163,6 @@ export const api = {
     check(await supabase.from('job_parts').delete().eq('id', id))
   },
 
-  /* vendor lots: one vendor charge covering several lines of a job */
-  async saveLot(id, fields, lineIds, prevLineIds = []) {
-    const row = clean(fields)
-    const lot = check(id
-      ? await supabase.from('job_vendor_lots').update(row).eq('id', id).select().single()
-      : await supabase.from('job_vendor_lots').insert(row).select().single())
-    for (const lid of prevLineIds.filter(x => !lineIds.includes(x))) {
-      check(await supabase.from('job_parts').update({ cost_type: 'each', vendor_lot_id: null }).eq('id', lid))
-    }
-    for (const lid of lineIds) {
-      check(await supabase.from('job_parts').update({ cost_type: 'group', vendor_lot_id: lot.id, vendor_id: row.vendor_id }).eq('id', lid))
-    }
-    return lot
-  },
-  async deleteLot(lot, lineIds) {
-    for (const lid of lineIds) {
-      check(await supabase.from('job_parts').update({ cost_type: 'each', vendor_lot_id: null }).eq('id', lid))
-    }
-    check(await supabase.from('job_vendor_lots').delete().eq('id', lot.id))
-  },
-
   /* photos (parts only) */
   async uploadPhoto(file, partId) {
     const ext = (file.name.split('.').pop() || 'jpg').toLowerCase()
@@ -219,7 +205,27 @@ export const api = {
   async saveSettings(fields) {
     check(await supabase.from('app_settings').update({ ...clean(fields), updated_at: new Date().toISOString() }).eq('id', 1))
   },
-  async createVendorPo(fields) {
-    return check(await supabase.from('vendor_pos').insert(fields).select().single())
+  /* vendor POs: lines from any jobs going to one vendor, with an optional lot charge */
+  async createPo({ vendorId, lineIds, lot, total, snapshot }) {
+    const po = check(await supabase.from('vendor_pos').insert({ vendor_id: vendorId, total, lines: snapshot, status: 'open' }).select().single())
+    if (lot) {
+      const row = check(await supabase.from('job_vendor_lots').insert({ vendor_id: vendorId, amount: lot.amount, note: (lot.note || '').trim() || null, po_id: po.id }).select().single())
+      check(await supabase.from('job_parts').update({ cost_type: 'group', vendor_lot_id: row.id }).in('id', lineIds))
+    }
+    check(await supabase.from('job_parts').update({ vendor_po_id: po.id }).in('id', lineIds))
+    return po
+  },
+  async updateLot(lot, fields, poId, total) {
+    check(await supabase.from('job_vendor_lots').update(clean(fields)).eq('id', lot.id))
+    if (poId) check(await supabase.from('vendor_pos').update({ total }).eq('id', poId))
+  },
+  // Voiding frees the lines for a new PO and removes the lot charge (lines go back to their own Vendor Cost)
+  async voidPo(po, lineIds, lot) {
+    if (lot) {
+      check(await supabase.from('job_parts').update({ cost_type: 'each', vendor_lot_id: null }).eq('vendor_lot_id', lot.id))
+      check(await supabase.from('job_vendor_lots').delete().eq('id', lot.id))
+    }
+    if (lineIds.length) check(await supabase.from('job_parts').update({ vendor_po_id: null }).in('id', lineIds))
+    check(await supabase.from('vendor_pos').update({ status: 'void' }).eq('id', po.id))
   },
 }

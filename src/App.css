@@ -252,17 +252,12 @@ table.grid tfoot td{font-weight:700;border-bottom:0;border-top:2px solid var(--b
 /* ---- round 2 ---- */
 :root{--hot:#e8590c;--hot-l:#fff0e6}
 .hottag{display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:800;letter-spacing:.4px;color:#fff;background:var(--hot);border-radius:10px;padding:2px 8px;vertical-align:middle}
-.jobrow.hot{border-left-color:var(--hot)}
-.jobrow.hot:not(.sel){background:var(--hot-l)}
-table.grid tr.hotrow td{background:var(--hot-l)}
-table.grid tr.hotrow td:first-child{box-shadow:inset 4px 0 0 var(--hot)}
 .hotcard{border-color:var(--hot);background:var(--hot-l)}
 .hotcard .stat .v{color:var(--hot)}
 .hotbtn.on{color:var(--hot);background:var(--hot-l)}
 .hotcheck{display:flex !important;align-items:center;gap:6px;height:38px;border:1px solid #8d9096;border-radius:4px;padding:0 10px;cursor:pointer;font-weight:600;margin:0 !important;font-size:13px}
 .hotcheck input{width:auto !important;height:auto !important}
 .hotcheck.on{background:var(--hot);border-color:var(--hot);color:#fff}
-.lerow.hot{background:var(--hot-l);margin:0 -8px;padding-left:8px;padding-right:8px;border-radius:6px}
 
 .thumb{border-radius:5px;object-fit:cover;display:inline-block;flex:none;background:#e3e6ea;vertical-align:middle;cursor:pointer;border:1px solid var(--border)}
 .thumb.none{display:inline-grid;place-items:center;color:#b0b4ba;cursor:default;background:#f1f2f4}
@@ -327,10 +322,8 @@ table.grid tr.hotrow td:first-child{box-shadow:inset 4px 0 0 var(--hot)}
 .pdpartnote{font-size:12px;color:#333;margin-top:3px;white-space:pre-wrap}
 .pdhot{border:2px solid #000;padding:6px 10px;font-weight:700;margin-bottom:12px}
 .pdhottag{margin-left:6px;font-size:11px;font-weight:800;border:2px solid #000;padding:0 5px}
-.pdhotrow td{background:#f2f2f2}
 .pdlotrow td{font-style:italic}
 .potable td{vertical-align:top}
-@media print{ .pdhotrow td{-webkit-print-color-adjust:exact;print-color-adjust:exact} }
 @media (max-width:1100px){ .editgrid{grid-template-columns:1fr 1fr 1fr} .formgrid.three{grid-template-columns:1fr 1fr} }
 @media (max-width:900px){ .legrid{grid-template-columns:1fr 1fr} .legrid .span2{grid-column:span 2} .pdtwo{grid-template-columns:1fr} .formgrid.three{grid-template-columns:1fr} }
 
@@ -351,3 +344,29 @@ table.grid tr.hotrow td:first-child{box-shadow:inset 4px 0 0 var(--hot)}
 }
 
 .plaininput{height:38px;border:1px solid #8d9096;border-radius:4px;padding:0 10px;flex:1;width:100%;background:#fff}
+
+/* round 3: vendor PO builder */
+.printwrap.wide{max-width:980px}
+.pobuilder{background:#fff;border-radius:8px;padding:14px 16px;margin-bottom:16px}
+.pbhead{margin-bottom:10px}
+.pbjob{border:1px solid var(--border);border-radius:6px;margin-bottom:10px;overflow:hidden}
+.pbjobhead{display:flex;align-items:center;gap:8px;padding:9px 12px;background:#fafbfc;border-bottom:1px solid var(--border);cursor:pointer}
+.pbjob .pickrow .num{white-space:nowrap}
+.pblot{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px;border:1px dashed #b9a6d6;border-radius:6px;margin-top:6px}
+.pblot.on{background:#faf7fe;border-style:solid}
+.pblot input[type=number],.pblot input:not([type]){height:36px;border:1px solid #8d9096;border-radius:4px;padding:0 10px}
+.printtools.shares{gap:18px;font-size:13px}
+.printtools.lotedit input{height:34px;border:1px solid #8d9096;border-radius:4px;padding:0 8px}
+.potag{display:inline-block;margin-top:3px;font-size:11px;font-weight:700;color:var(--blue);background:var(--blue-l);border-radius:10px;padding:1px 8px;cursor:pointer;white-space:nowrap}
+.voidtag{display:inline-block;font-size:11px;font-weight:800;color:#fff;background:var(--red);border-radius:10px;padding:2px 8px}
+.jobgrid{table-layout:fixed}
+.jobgrid th{white-space:normal;line-height:1.2}
+.jobgrid td{overflow-wrap:anywhere}
+.jobgrid td.num{overflow-wrap:normal}
+.jobgrid .partcell{align-items:flex-start}
+.jobgrid .partcell>span{min-width:0}
+.jobgrid .clip{max-width:100%}
+.jobgrid th.num{white-space:normal}
+.jobgrid .partcell{display:flex;width:100%}
+.jobgrid .partcell>span{flex:1;min-width:0;overflow:hidden}
+.jobgrid td.num{white-space:normal}

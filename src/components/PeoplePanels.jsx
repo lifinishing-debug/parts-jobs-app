@@ -88,7 +88,7 @@ export function CustomerPanel({ id, level, onClose }) {
 
 /* Vendor: contact info, jobs they're on, what's owed, POs sent */
 export function VendorPanel({ id, level, onClose }) {
-  const { vendorById, jobById, lines, lots, pos, partById, reload } = useData()
+  const { vendorById, jobById, lines, pos, partById, reload } = useData()
   const { openPanel, showJob, toast } = useUI()
   const [tab, setTab] = useState('jobs')
   const v = vendorById[id]
@@ -97,10 +97,10 @@ export function VendorPanel({ id, level, onClose }) {
   const byJob = {}
   const add = (jobId) => (byJob[jobId] ??= { job: jobById[jobId], cost: 0, parts: [] })
   lines.filter(l => l.vid === id && jobById[l.job_id]).forEach(l => { const r = add(l.job_id); r.cost += vendAmt(l); r.parts.push(partById[l.part_id]?.part_number) })
-  lots.filter(x => x.vendor_id === id && jobById[x.job_id]).forEach(x => { add(x.job_id).cost += Number(x.amount) || 0 })
   const rows = Object.values(byJob).sort((a, b) => new Date(b.job.created_at) - new Date(a.job.created_at))
   const openRows = rows.filter(r => r.job.status === 'open')
-  const myPos = pos.filter(p => p.vendor_id === id)
+  const myPos = pos.filter(p => p.vendor_id === id).sort((a, b) => b.po_number - a.po_number)
+  const waiting = lines.filter(l => l.vid === id && !l.vendor_po_id && jobById[l.job_id]?.status === 'open')
 
   const remove = async () => {
     if (!confirm(`Delete vendor "${v.name}"? Jobs and part lines are kept, with no vendor.`)) return
@@ -113,13 +113,14 @@ export function VendorPanel({ id, level, onClose }) {
       footer={<>
         <button className="btn secondary" onClick={remove}><Icon name="trash" size={16} /> Delete</button>
         <div className="spacer" />
-        <button className="btn primary" onClick={() => openPanel({ type: 'vendor-form', id })}><Icon name="edit" size={16} /> Edit</button>
+        <button className="btn secondary" onClick={() => openPanel({ type: 'vendor-form', id })}><Icon name="edit" size={16} /> Edit</button>
+        <button className="btn primary" onClick={() => openPanel({ type: 'vendor-po', vendorId: id })}><Icon name="file" size={16} /> Create PO{waiting.length ? ` (${waiting.length} waiting)` : ''}</button>
       </>}>
       <div className="stats four flush">
         <Stat k="Open jobs" v={openRows.length} />
         <Stat k="Cost on open jobs" v={money0(openRows.reduce((s, r) => s + r.cost, 0))} />
-        <Stat k="All jobs" v={rows.length} />
-        <Stat k="POs sent" v={myPos.length} />
+        <Stat k="Not on a PO yet" v={waiting.length} s={waiting.length ? `from ${new Set(waiting.map(l => l.job_id)).size} job(s)` : 'All sent'} />
+        <Stat k="POs" v={myPos.filter(p => p.status !== 'void').length} />
       </div>
       <ContactBlock r={v} />
       <div className="tabs flush">
@@ -143,14 +144,16 @@ export function VendorPanel({ id, level, onClose }) {
         )}
         {tab === 'pos' && (
           <table className="grid">
-            <thead><tr><th>PO #</th><th>Date</th><th>Job</th><th className="num">Total</th></tr></thead>
+            <thead><tr><th>PO #</th><th>Date</th><th>Jobs</th><th>Status</th><th className="num">Total</th></tr></thead>
             <tbody>
               {myPos.map(p => (
-                <tr key={p.id} className="click" onClick={() => p.job_id && openPanel({ type: 'vendor-po', jobId: p.job_id, vendorId: id, poId: p.id })}>
-                  <td className="link">{p.po_number}</td><td>{dateFmt(p.created_at)}</td><td>{jobById[p.job_id]?.job_number || '—'}</td><td className="num">{money(p.total)}</td>
+                <tr key={p.id} className="click" onClick={() => openPanel({ type: 'vendor-po', poId: p.id })}>
+                  <td className="link">{p.po_number}</td><td>{dateFmt(p.created_at)}</td>
+                  <td>{[...new Set(lines.filter(l => l.vendor_po_id === p.id).map(l => jobById[l.job_id]?.job_number))].filter(Boolean).join(', ') || jobById[p.job_id]?.job_number || '—'}</td>
+                  <td>{p.status === 'void' ? <span className="voidtag">VOID</span> : 'Open'}</td><td className="num">{money(p.total)}</td>
                 </tr>
               ))}
-              {!myPos.length && <tr><td colSpan="4"><Empty>No POs printed for this vendor yet.</Empty></td></tr>}
+              {!myPos.length && <tr><td colSpan="5"><Empty>No POs for this vendor yet.</Empty></td></tr>}
             </tbody>
           </table>
         )}
@@ -163,7 +166,7 @@ export function JobTable({ jobs, onOpen }) {
   const { customerById, hotJobs } = useData()
   return (
     <table className="grid">
-      <thead><tr><th>Job</th><th>Date</th><th>Customer</th><th>PO</th><th>Status</th><th className="num">Customer</th><th className="num">Vendor</th><th className="num">Margin</th></tr></thead>
+      <thead><tr><th>Job</th><th>Date</th><th>Customer</th><th>PO</th><th>Status</th><th className="num">Cust Total</th><th className="num">Vendor Total</th><th className="num">Margin</th></tr></thead>
       <tbody>
         {jobs.map(j => {
           const m = (j.customer_total || 0) - (j.vendor_total || 0)

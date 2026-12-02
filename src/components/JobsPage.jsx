@@ -42,7 +42,7 @@ export default function JobsPage({ selectedId, setSelectedId, filter, setFilter 
             {list.map(j => {
               const hot = hotJobs.has(j.id) && j.status === 'open'
               return (
-                <div key={j.id} className={'jobrow' + (j.id === selectedId ? ' sel' : '') + (hot ? ' hot' : '')} onClick={() => setSelectedId(j.id)}>
+                <div key={j.id} className={'jobrow' + (j.id === selectedId ? ' sel' : '')} onClick={() => setSelectedId(j.id)}>
                   <div className="l">
                     <div className="num">{j.job_number} {hot && <HotTag />}</div>
                     <div className="po">PO {j.customer_po || 'none'} · {dateFmt(j.created_at)}</div>
@@ -70,16 +70,16 @@ export default function JobsPage({ selectedId, setSelectedId, filter, setFilter 
 
 function JobDetail({ job, onBack }) {
   const data = useData()
-  const { customerById, vendorById, partById, lines, lots, mainPhotoByPart, reload } = data
+  const { customerById, vendorById, partById, jobById, lines, lots, pos, mainPhotoByPart, reload } = data
   const { openPanel, toast } = useUI()
   const [tab, setTab] = useState('parts')
   const jobLines = lines.filter(l => l.job_id === job.id).sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
-  const jobLots = lots.filter(x => x.job_id === job.id)
-  const lotNo = Object.fromEntries(jobLots.map((x, i) => [x.id, String.fromCharCode(65 + i)]))
+  const jobLots = lots.filter(x => jobLines.some(l => l.vendor_lot_id === x.id))
+  const poById = Object.fromEntries(pos.map(p => [p.id, p]))
   const cust = customerById[job.customer_id]
   const ct = job.customer_total || 0, vt = job.vendor_total || 0
   const margin = ct - vt
-  const hasVendors = jobLines.some(l => l.vid) || jobLots.length > 0
+  const hasVendors = jobLines.some(l => l.vid)
 
   const run = async (fn, msg) => {
     try { await fn(); await reload(); if (msg) toast(msg) }
@@ -96,7 +96,7 @@ function JobDetail({ job, onBack }) {
     run(() => api.deleteLine(l.id), 'Line removed, totals updated')
   }
   const priceText = l => (l.price_type === 'lot' ? <>Lot <b>{money(l.customer_price)}</b></> : unit(l.customer_price))
-  const costText = l => (l.cost_type === 'group' ? <span className="lottag">Lot {lotNo[l.vendor_lot_id] || ''}</span> : l.cost_type === 'lot' ? <>Lot {money(l.vendor_price)}</> : unit(l.vendor_price))
+  const costText = l => (l.cost_type === 'group' ? <span className="lottag">In lot</span> : l.cost_type === 'lot' ? <>Lot {money(l.vendor_price)}</> : unit(l.vendor_price))
 
   return (
     <>
@@ -119,8 +119,8 @@ function JobDetail({ job, onBack }) {
       </div>
 
       <div className="stats four">
-        <Stat k="Customer total" v={money(ct)} />
-        <Stat k="Vendor total" v={money(vt)} />
+        <Stat k="Cust Total" v={money(ct)} />
+        <Stat k="Vendor Total" v={money(vt)} />
         <Stat k="Margin" v={money(margin)} color={margin >= 0 ? 'var(--green-d)' : 'var(--red)'} />
         <Stat k="Margin %" v={pct(margin, ct) + '%'} />
       </div>
@@ -135,13 +135,14 @@ function JobDetail({ job, onBack }) {
           <>
             <div className="tablewrap">
               <table className="grid jobgrid">
-                <thead><tr><th>Part #</th><th>Finish</th><th className="num">Qty</th><th className="num">Price</th><th>Vendor</th><th className="num">Cost</th><th className="num">Amount</th><th className="num">Margin</th><th></th></tr></thead>
+                <colgroup><col style={{ width: '23%' }} /><col style={{ width: '15%' }} /><col style={{ width: '7%' }} /><col style={{ width: '9%' }} /><col style={{ width: '14%' }} /><col style={{ width: '10%' }} /><col style={{ width: '10%' }} /><col style={{ width: '9%' }} /><col style={{ width: 62 }} /></colgroup>
+                <thead><tr><th>Part #</th><th>Finish</th><th className="num">Qty</th><th className="num">Cust Price</th><th>Vendor</th><th className="num">Vendor Cost</th><th className="num">Amount</th><th className="num">Margin</th><th></th></tr></thead>
                 <tbody>
                   {jobLines.map(l => {
                     const p = partById[l.part_id]
                     const grouped = l.cost_type === 'group'
                     return (
-                      <tr key={l.id} className={'click' + (l.hot ? ' hotrow' : '')} title="Click to edit this line" onClick={() => openPanel({ type: 'edit-line', lineId: l.id })}>
+                      <tr key={l.id} className="click" title="Click to edit this line" onClick={() => openPanel({ type: 'edit-line', lineId: l.id })}>
                         <td>
                           <span className="partcell">
                             <Thumb photo={mainPhotoByPart[l.part_id]} size={32} onClick={e => { e.stopPropagation(); openPanel({ type: 'part', id: l.part_id }) }} />
@@ -154,7 +155,7 @@ function JobDetail({ job, onBack }) {
                         <td>{l.finish || p?.finish || '—'}</td>
                         <td className="num">{l.quantity?.toLocaleString()}</td>
                         <td className="num">{priceText(l)}</td>
-                        <td>{vendorById[l.vid]?.name || '—'}</td>
+                        <td>{vendorById[l.vid]?.name || '—'}{l.vendor_po_id && poById[l.vendor_po_id] && <div><a className="potag" onClick={e => { e.stopPropagation(); openPanel({ type: 'vendor-po', poId: l.vendor_po_id }) }}>On PO {poById[l.vendor_po_id].po_number}</a></div>}</td>
                         <td className="num">{costText(l)}</td>
                         <td className="num">{money(custAmt(l))}</td>
                         <td className="num" style={{ color: !grouped && custAmt(l) - vendAmt(l) < 0 ? 'var(--red)' : undefined }}>{grouped ? <span className="muted">see lot</span> : money(custAmt(l) - vendAmt(l))}</td>
@@ -166,14 +167,18 @@ function JobDetail({ job, onBack }) {
                     )
                   })}
                   {jobLots.map(x => {
-                    const inLot = jobLines.filter(l => l.vendor_lot_id === x.id)
+                    const all = lines.filter(l => l.vendor_lot_id === x.id)
+                    const mine = all.filter(l => l.job_id === job.id)
+                    const share = mine.reduce((t, l) => t + (Number(l.share) || 0), 0)
+                    const others = [...new Set(all.filter(l => l.job_id !== job.id).map(l => jobById[l.job_id]?.job_number))].filter(Boolean)
+                    const po = pos.find(p => p.id === x.po_id)
                     return (
-                      <tr key={x.id} className="lotrow click" title="Click to edit this vendor lot" onClick={() => openPanel({ type: 'vendor-lot', jobId: job.id, lotId: x.id })}>
-                        <td colSpan="4"><span className="lottag">Lot {lotNo[x.id]}</span> Vendor lot charge: {inLot.map(l => partById[l.part_id]?.part_number).join(', ') || 'no parts'}{x.note ? ` · ${x.note}` : ''}</td>
+                      <tr key={x.id} className="lotrow click" title="Open the PO" onClick={() => po && openPanel({ type: 'vendor-po', poId: po.id })}>
+                        <td colSpan="4"><span className="lottag">Lot{po ? ` · PO ${po.po_number}` : ''}</span> {money(x.amount)} lot charge{others.length ? `, shared with job ${others.join(', ')}` : ''}{x.note ? ` · ${x.note}` : ''}</td>
                         <td>{vendorById[x.vendor_id]?.name || '—'}</td>
-                        <td className="num"><b>{money(x.amount)}</b></td>
+                        <td className="num"><b>{money(share)}</b><div className="muted small">this job’s share</div></td>
                         <td className="num">—</td>
-                        <td className="num">{money(inLot.reduce((s, l) => s + custAmt(l), 0) - (Number(x.amount) || 0))}</td>
+                        <td className="num">{money(mine.reduce((t, l) => t + custAmt(l), 0) - share)}</td>
                         <td></td>
                       </tr>
                     )
@@ -185,7 +190,6 @@ function JobDetail({ job, onBack }) {
             </div>
             <div className="belowtable">
               <button className="btn ghost" onClick={() => openPanel({ type: 'add-lines', jobId: job.id })}><Icon name="plus" size={16} /> Add parts</button>
-              {jobLines.length > 1 && <button className="btn ghost" onClick={() => openPanel({ type: 'vendor-lot', jobId: job.id })}><Icon name="plus" size={16} /> Vendor lot (one charge for several parts)</button>}
               <span className="muted small" style={{ alignSelf: 'center', marginLeft: 'auto' }}>Click a line to edit it</span>
             </div>
           </>
