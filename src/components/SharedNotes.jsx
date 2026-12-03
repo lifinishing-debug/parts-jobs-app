@@ -1,0 +1,99 @@
+import { useEffect, useRef, useState } from 'react'
+import { api, useData } from '../lib/data'
+import { Icon } from './ui'
+
+const when = iso => {
+  if (!iso) return ''
+  const d = new Date(iso)
+  const today = new Date().toDateString() === d.toDateString()
+  return today ? d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : d.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+}
+const seenKey = 'notesSeen'
+
+/*
+  One notes pad shared by the office and the driver. Either side can write;
+  it saves as you type and the other side sees it within a moment.
+*/
+export default function SharedNotes({ who, className = '' }) {
+  const { settings } = useData()
+  const [open, setOpen] = useState(false)
+  const serverAt = settings.shared_notes_at || ''
+  const [seen, setSeen] = useState(() => { try { return localStorage.getItem(seenKey + who) || '' } catch { return '' } })
+  // New since I last looked, and written by the other side
+  const unread = serverAt && serverAt > seen && settings.shared_notes_by && settings.shared_notes_by !== who
+  const markSeen = () => { setSeen(serverAt); try { localStorage.setItem(seenKey + who, serverAt) } catch { /* private mode */ } }
+
+  return (
+    <>
+      <button className={'btn secondary small notesbtn ' + className} onClick={() => { setOpen(true); markSeen() }} aria-label={unread ? 'Notes (new)' : 'Notes'}>
+        <Icon name="notes" size={15} /> Notes{unread && <i className="notesdot" aria-hidden="true" />}
+      </button>
+      {open && <NotesWindow who={who} onClose={() => { markSeen(); setOpen(false) }} />}
+    </>
+  )
+}
+
+function NotesWindow({ who, onClose }) {
+  const { settings, reload } = useData()
+  const server = settings.shared_notes || ''
+  const [text, setText] = useState(server)
+  const [state, setState] = useState('saved') // saved | typing | saving | error
+  const [theirs, setTheirs] = useState(null)  // the other side changed it while I had unsaved typing
+  const timer = useRef(null)
+  const lastSent = useRef(server)
+
+  // Someone else saved: take it, unless I'm in the middle of typing
+  useEffect(() => {
+    if (server === lastSent.current) return
+    if (state === 'typing' || state === 'saving') setTheirs(server)
+    else { setText(server); lastSent.current = server }
+  }, [server]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const save = async v => {
+    setState('saving')
+    try { lastSent.current = v; await api.saveNotes(v, who); setState('saved'); reload() } catch { setState('error') }
+  }
+  const change = v => {
+    setText(v); setState('typing')
+    clearTimeout(timer.current)
+    timer.current = setTimeout(() => save(v), 800)
+  }
+  useEffect(() => () => clearTimeout(timer.current), [])
+  const close = async () => {
+    if (state === 'typing') { clearTimeout(timer.current); await save(text) }
+    onClose()
+  }
+
+  return (
+    <div className="overlay center" style={{ zIndex: 92 }} onMouseDown={e => { if (e.target === e.currentTarget) close() }}>
+      <div className="modal notesmodal" role="dialog" aria-label="Shared notes">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <h3 style={{ margin: 0, flex: 1 }}>Notes</h3>
+          <span className="muted small">Shared by the office and the driver</span>
+        </div>
+        {theirs != null && (
+          <div className="notesconflict">
+            The {who === 'Office' ? 'driver' : 'office'} just changed these notes.
+            <button className="btn secondary small" onClick={() => { clearTimeout(timer.current); setText(theirs); lastSent.current = theirs; setTheirs(null); setState('saved') }}>Show theirs</button>
+            <button className="btn ghost small" onClick={() => { setTheirs(null); save(text) }}>Keep mine</button>
+          </div>
+        )}
+        <textarea className="notesarea" value={text} onChange={e => change(e.target.value)} placeholder="Anything the office and the driver need to know…" autoFocus />
+        <div className="notesfoot">
+          <span className={'muted small' + (state === 'error' ? ' noteserr' : '')}>
+            {state === 'typing' || state === 'saving' ? 'Saving…' : state === 'error' ? 'Could not save. Check the connection.' : settings.shared_notes_at ? `Saved · last change by ${settings.shared_notes_by || 'someone'} at ${when(settings.shared_notes_at)}` : 'Saved'}
+          </span>
+          <div className="spacer" />
+          <button className="btn primary" onClick={close}>Done</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/* Small dot that shows the page is getting live updates */
+export function LiveDot() {
+  const { live } = useData()
+  const label = live === 'live' ? 'Live: changes from others show up right away' : live === 'off' ? 'Live updates paused: refreshing every minute' : 'Connecting for live updates…'
+  return <span className={'livedot ' + live} title={label} aria-label={label}><i />{live === 'live' ? 'Live' : live === 'off' ? 'Offline' : '…'}</span>
+}

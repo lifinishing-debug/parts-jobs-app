@@ -36,6 +36,7 @@ const DataContext = createContext(null)
 
 export function DataProvider({ children }) {
   const [state, setState] = useState({ customers: [], vendors: [], parts: [], jobs: [], lines: [], lots: [], photos: [], pos: [], finishes: [], stages: [], bitems: [], bentries: [], bdays: [], maint: [], settings: {}, loaded: false, error: null })
+  const [live, setLive] = useState('connecting')
 
   const reload = useCallback(async () => {
     try {
@@ -81,6 +82,32 @@ export function DataProvider({ children }) {
 
   useEffect(() => { reload() }, [reload])
 
+  // Live updates: when anything changes in the database (from this page, the driver, the office or
+  // the photos page), every open page reloads within a moment. Also refresh when a page comes back
+  // into view, and once a minute as a safety net in case the live connection drops.
+  useEffect(() => {
+    let t = null
+    const soon = () => { clearTimeout(t); t = setTimeout(reload, 300) }
+    let ch = null
+    try {
+      ch = supabase.channel('app-live')
+        .on('postgres_changes', { event: '*', schema: 'public' }, soon)
+        .subscribe(status => setLive(status === 'SUBSCRIBED' ? 'live' : status === 'CLOSED' || status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' ? 'off' : 'connecting'))
+    } catch { setLive('off') }
+    const back = () => { if (document.visibilityState === 'visible') soon() }
+    document.addEventListener('visibilitychange', back)
+    window.addEventListener('focus', back)
+    window.addEventListener('online', back)
+    const every = setInterval(() => { if (document.visibilityState === 'visible') reload() }, 60000)
+    return () => {
+      clearTimeout(t); clearInterval(every)
+      document.removeEventListener('visibilitychange', back)
+      window.removeEventListener('focus', back)
+      window.removeEventListener('online', back)
+      if (ch) supabase.removeChannel(ch)
+    }
+  }, [reload])
+
   const value = useMemo(() => {
     const byId = arr => Object.fromEntries(arr.map(x => [x.id, x]))
     // Main photo per part: the one marked main, otherwise the first one added
@@ -93,6 +120,7 @@ export function DataProvider({ children }) {
     const hotJobs = new Set(state.lines.filter(l => l.hot).map(l => l.job_id))
     return {
       ...state,
+      live,
       reload,
       customerById: byId(state.customers),
       vendorById: byId(state.vendors),
@@ -106,7 +134,7 @@ export function DataProvider({ children }) {
       mainPhotoByPart,
       hotJobs,
     }
-  }, [state, reload])
+  }, [state, reload, live])
 
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>
 }
@@ -297,6 +325,10 @@ export const api = {
   },
 
   /* settings and vendor POs */
+  // Shared notes between the office and the driver
+  async saveNotes(text, by) {
+    check(await supabase.from('app_settings').update({ shared_notes: text, shared_notes_at: new Date().toISOString(), shared_notes_by: by }).eq('id', 1))
+  },
   async saveSettings(fields) {
     check(await supabase.from('app_settings').update({ ...clean(fields), updated_at: new Date().toISOString() }).eq('id', 1))
   },

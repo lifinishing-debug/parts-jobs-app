@@ -5,6 +5,7 @@ import { custDueOf, entryLook, GCOLORS, MAINT, partLabel, PERSONAL, stageLook, S
 import { money0 } from '../lib/format'
 import { Confirm, HelpButton, HotTag, Icon, useUI } from './ui'
 import DatePickerButton from './DatePicker'
+import SharedNotes, { LiveDot } from './SharedNotes'
 
 /*
   Calendar (the office board). Everything here is board-only: moving parts, stages, stops,
@@ -254,6 +255,7 @@ export default function Board() {
       <div className="ghead">
         <h1>Calendar</h1>
         <span className="gsum" title="All open jobs, customer pricing"><b>{openJobs.length}</b> open {openJobs.length === 1 ? 'job' : 'jobs'} · <b>{money0(openTotal)}</b></span>
+        <SharedNotes who="Office" />
         <div className="gnav">
           <button className="btn secondary small" onClick={() => setFocus(today())}>Today</button>
           <button className="gicon" aria-label="Previous week" onClick={() => setFocus(addDays(focus, -7))}>‹</button>
@@ -261,6 +263,7 @@ export default function Board() {
           <DatePickerButton label={monthTitle(days)} value={focus} week marks={marks} onPick={setFocus} />
         </div>
         <div className="spacer" />
+        <LiveDot />
         <a className="btn secondary small" href="/driver" target="_blank" rel="noreferrer">Driver view ↗</a>
         <button className="btn secondary small" onClick={toggleSide} aria-pressed={side}>{side ? 'Hide vendors' : 'Show vendors'}</button>
         <HelpButton title="Calendar help">
@@ -273,6 +276,8 @@ export default function Board() {
           <p>• Click a part to set its stage, mark it HOT, or jump to <b>Edit line</b>, the job or the part. Part colors only change this way.</p>
           <p>• Grey wrench items are maintenance reminders from the Maintenance page.</p>
           <p>• The ☰ button at the top left hides the menu for more room; “Hide vendors” gives the days the full width.</p>
+          <p>• <b>Notes</b> opens a notepad shared with the driver. Either of you can write in it; a dot means the driver changed it.</p>
+          <p>• The green <b>Live</b> dot means changes made by the driver or anyone else show up here right away, no refresh needed.</p>
           <p>• Nothing here changes a job, part, price, PO or invoice. Only HOT is shared.</p>
         </HelpButton>
       </div>

@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { api, useData } from '../lib/data'
 import { addDays, dow, isWeekend, longDay, md, occursOn, today, weekDays, weekStart } from '../lib/dates'
-import { custDueOf, entryLook, partLabel, stageLook, vendDueOf, vendorShort } from '../lib/board'
+import { entryLook, partLabel, stageLook, vendDueOf, vendorShort } from '../lib/board'
 import { HelpButton, HotTag, Thumb } from './ui'
 import DatePickerButton from './DatePicker'
+import SharedNotes, { LiveDot } from './SharedNotes'
 
 /*
   Driver view (phone). Shows stops and parts in slot order for a day, and what is at each vendor.
@@ -17,6 +18,7 @@ export default function Driver() {
   const [photo, setPhoto] = useState(null)
   const [open, setOpen] = useState(null) // board item id whose details are showing
   const [saving, setSaving] = useState(false)
+  const [stopOpen, setStopOpen] = useState(null) // { id, day } of the stop whose details are showing
 
   if (!data.loaded) return <div className="drv"><div className="loading">Loading…</div></div>
   if (data.error) return <div className="drv"><div className="card errorcard">Couldn’t load. <button className="btn secondary" onClick={data.reload}>Try again</button></div></div>
@@ -65,12 +67,16 @@ export default function Driver() {
       <header className="drvhead">
         <b>LIF Driver</b>
         <div className="spacer" />
+        <LiveDot />
+        <SharedNotes who="Driver" />
         <HelpButton title="Driver help">
           <p>• <b>Schedule</b> shows your stops for the chosen day, in order. Light blue is a stop; parts show in the color the office gave them.</p>
           <p>• Tap the week button to open a month calendar and pick any day (days with stops have a dot). Use ‹ › to move a week at a time, then tap a day.</p>
           <p>• <b>Vendors</b> shows what is at each vendor right now.</p>
           <p>• Tap a part to see its details and photos, and to change its <b>status</b> (color). Tap a photo to see it larger.</p>
-          <p>• You can only change a part’s status here. Call the office for anything else.</p>
+          <p>• Tap a stop to see its description. You can add to it or change it.</p>
+          <p>• <b>Notes</b> is a notepad shared with the office. A dot means the office wrote something new.</p>
+          <p>• You can change a part’s status, a stop’s description and the shared notes. Call the office for anything else.</p>
         </HelpButton>
       </header>
 
@@ -99,8 +105,9 @@ export default function Driver() {
           {sched.map((r, i) => r.kind === 'stop'
             ? (
               <div key={'s' + r.e.id + i} className="drvnumwrap"><span className="drvnum">{i + 1}</span>
-                <div className="drvrow" style={{ background: entryLook(r.e).bg, color: entryLook(r.e).fg, borderColor: entryLook(r.e).border }}>
+                <div className="drvrow tap" role="button" tabIndex={0} onClick={() => setStopOpen({ id: r.e.id, day })} style={{ background: entryLook(r.e).bg, color: entryLook(r.e).fg, borderColor: entryLook(r.e).border }}>
                   <div className="drvtext"><b>{r.e.label || vendorById[r.e.vendor_id]?.name || 'Stop'}</b><small>{(r.e.slot ?? 0) < 0 ? 'All day · ' : ''}Stop{r.e.notes ? ` · ${r.e.notes}` : ''}</small></div>
+                  <span className="drvchev" aria-hidden="true">›</span>
                 </div>
               </div>
             )
@@ -128,7 +135,7 @@ export default function Driver() {
         const v = vendorById[x.line.vid]
         const po = x.line.vendor_po_id && data.pos.find(p => p.id === x.line.vendor_po_id)
         const pics = data.photos.filter(p => p.part_id === x.line.part_id)
-        const cd = custDueOf(x.line, x.job), vd = vendDueOf(x.line)
+        const vd = vendDueOf(x.line)
         const setStage = async st => {
           if (saving || st.id === x.stage?.id) return
           setSaving(true)
@@ -148,9 +155,7 @@ export default function Driver() {
                 <div><span>Quantity</span>{x.line.quantity?.toLocaleString()} pcs</div>
                 <div><span>Finish</span>{x.line.finish || part?.finish || '—'}</div>
                 <div><span>Vendor</span>{v?.name || '—'}{po ? ` · PO ${po.po_number}` : ''}</div>
-                <div><span>Customer PO</span>{x.job.customer_po || '—'}</div>
-                <div><span>Our job</span>{x.job.job_number}</div>
-                <div><span>Due</span>{cd ? `Customer ${md(cd)}` : 'Customer —'}{vd ? ` · Vendor ${md(vd)}` : ''}</div>
+                <div><span>Vendor due</span>{vd ? md(vd) : '—'}</div>
                 {part?.notes && <div><span>Notes</span>{part.notes}</div>}
               </div>
               <div className="drvlbl">Status</div>
@@ -181,12 +186,54 @@ export default function Driver() {
         )
       })()}
 
+      {stopOpen && <StopSheet id={stopOpen.id} day={stopOpen.day} onClose={() => setStopOpen(null)} />}
+
       {photo && (
         <div className="lightbox" onClick={() => setPhoto(null)}>
           <img src={photo.storage_path} alt="Part" />
           <button aria-label="Close">×</button>
         </div>
       )}
+    </div>
+  )
+}
+
+/* A stop's details; the driver can write or change its description */
+function StopSheet({ id, day, onClose }) {
+  const { bentries, vendorById, reload } = useData()
+  const e = bentries.find(x => x.id === id)
+  const [text, setText] = useState(e?.notes || '')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  if (!e) return null
+  const v = vendorById[e.vendor_id]
+  const addr = v ? [v.address, [v.city, v.state, v.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ') : ''
+  const save = async () => {
+    setBusy(true); setErr('')
+    try { await api.boardEntry(e.id, { notes: text.trim() || null }); await reload(); onClose() } catch (x) { setErr('Could not save: ' + x.message); setBusy(false) }
+  }
+  return (
+    <div className="drvsheetwrap" onClick={onClose}>
+      <div className="drvsheet" onClick={ev => ev.stopPropagation()} role="dialog" aria-label="Stop details">
+        <div className="drvsheethead">
+          <b>{e.label || v?.name || 'Stop'}</b>
+          <div className="spacer" />
+          <button className="phback" onClick={onClose} aria-label="Close">×</button>
+        </div>
+        <div className="drvfacts">
+          <div><span>Day</span>{longDay(day)}{(e.slot ?? 0) < 0 ? ' · all day' : ''}</div>
+          {v && addr && <div><span>Address</span><a className="link" href={`https://maps.google.com/?q=${encodeURIComponent(addr)}`} target="_blank" rel="noreferrer">{addr}</a></div>}
+          {v?.phone && <div><span>Phone</span><a className="link" href={`tel:${v.phone}`}>{v.phone}</a></div>}
+          {e.repeat && <div><span>Repeats</span>Yes. The description is the same on every repeat.</div>}
+        </div>
+        <div className="drvlbl">Description</div>
+        <textarea className="notesarea" style={{ minHeight: 120 }} value={text} onChange={ev => setText(ev.target.value)} placeholder="Add a description for this stop" />
+        {err && <div className="noteserr small">{err}</div>}
+        <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+          <button className="btn secondary" style={{ flex: 1, justifyContent: 'center', height: 46 }} onClick={onClose}>Cancel</button>
+          <button className="btn primary" style={{ flex: 1, justifyContent: 'center', height: 46 }} disabled={busy || text === (e.notes || '')} onClick={save}>{busy ? 'Saving…' : 'Save'}</button>
+        </div>
+      </div>
     </div>
   )
 }
