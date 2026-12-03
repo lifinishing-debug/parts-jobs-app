@@ -74,10 +74,12 @@ function CustomerDoc({ doc, job, jobLines, date }) {
   )
 }
 
-/* Job sheet: the whole job on one page for the shop (no pricing) */
+/* Job sheet: the whole job on one page for the shop, always with pricing */
 function JobSheet({ job, jobLines, date }) {
   const { customerById, partById, vendorById, settings, mainPhotoByPart, pos } = useData()
   const cust = customerById[job.customer_id]
+  const ct = jobLines.reduce((s, l) => s + custAmt(l), 0)
+  const vt = jobLines.reduce((s, l) => s + vendAmt(l), 0)
   const d = x => (x ? paperDay(x) : '')
   return (
     <div className="printdoc jobsheet">
@@ -92,7 +94,8 @@ function JobSheet({ job, jobLines, date }) {
         </div>
       </div>
       <table className="pdtable">
-        <thead><tr><th style={{ width: 54 }}></th><th>Part</th><th>Finish</th><th className="num">Qty</th><th>Cust due</th><th>Vendor</th><th>Vendor due</th></tr></thead>
+        <thead><tr><th style={{ width: 54 }}></th><th>Part</th><th>Finish</th><th className="num">Qty</th><th>Cust due</th><th>Vendor</th><th>Vendor due</th>
+          <><th className="num">Cust price</th><th className="num">Amount</th><th className="num">Vendor cost</th><th className="num">Vendor amt</th></></tr></thead>
         <tbody>
           {jobLines.map(l => {
             const p = partById[l.part_id]
@@ -107,10 +110,18 @@ function JobSheet({ job, jobLines, date }) {
                 <td>{d(l.due_date || job.due_date)}</td>
                 <td>{vendorById[l.vid]?.name || '—'}{po ? <div className="pdpartnote">PO {po.po_number}</div> : null}</td>
                 <td>{d(l.vendor_due_date)}</td>
+                <>
+                  <td className="num">{l.price_type === 'lot' ? `Lot ${money(l.customer_price)}` : unit(l.customer_price)}</td>
+                  <td className="num">{money(custAmt(l))}</td>
+                  <td className="num">{l.cost_type === 'group' ? 'In lot' : l.cost_type === 'lot' ? `Lot ${money(l.vendor_price)}` : unit(l.vendor_price)}</td>
+                  <td className="num">{money(vendAmt(l))}</td>
+                </>
               </tr>
             )
           })}
         </tbody>
+        <tfoot><tr><td colSpan="8" className="num">Totals</td><td className="num">{money(ct)}</td><td></td><td className="num">{money(vt)}</td></tr>
+          <tr><td colSpan="8" className="num">Margin</td><td className="num" colSpan="3">{money(ct - vt)}</td></tr></tfoot>
       </table>
       {job.notes && <div className="pdnote"><b>Job notes:</b> {job.notes}</div>}
     </div>
