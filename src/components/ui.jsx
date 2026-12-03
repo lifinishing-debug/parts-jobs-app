@@ -3,6 +3,7 @@ import { api, useData } from '../lib/data'
 
 const ICONS = {
   dashboard: 'M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z',
+  calendar: 'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4',
   jobs: 'M9 3h6v4H9zM7 5H5v16h14V5h-2M8 12h8M8 16h5',
   customers: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75',
   vendors: 'M1 4h13v12H1zM14 8h4l3 3v5h-7M5.5 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4M17.5 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4',

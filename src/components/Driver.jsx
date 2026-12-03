@@ -3,6 +3,7 @@ import { useData } from '../lib/data'
 import { addDays, dow, isWeekend, longDay, md, occursOn, today, weekDays, weekStart } from '../lib/dates'
 import { partLabel, stageLook, STOP, vendorShort } from '../lib/board'
 import { HelpButton, HotTag, Thumb } from './ui'
+import DatePickerButton from './DatePicker'
 
 /*
   Driver view (phone). Read only. Shows stops and parts in slot order for a day,
@@ -51,6 +52,7 @@ export default function Driver() {
   }
 
   const sched = scheduleFor(day)
+  const marks = new Set([...items.filter(x => x.loc === 'day' && x.day).map(x => x.day), ...data.bentries.filter(e => e.kind === 'stop' && !e.repeat).map(e => e.day)])
 
   return (
     <div className="drv">
@@ -59,7 +61,7 @@ export default function Driver() {
         <div className="spacer" />
         <HelpButton title="Driver help">
           <p>• <b>Schedule</b> shows your stops for the chosen day, in order. Light blue is a stop; parts show in the color the office gave them.</p>
-          <p>• Pick <b>This week</b> or <b>Next week</b>, then tap a day.</p>
+          <p>• Tap the week button to open a month calendar and pick any day (days with stops have a dot). Use ‹ › to move a week at a time, then tap a day.</p>
           <p>• <b>Vendors</b> shows what is at each vendor right now.</p>
           <p>• Tap a part’s picture to see it larger.</p>
           <p>• This screen is view only. Call the office for changes.</p>
@@ -74,8 +76,10 @@ export default function Driver() {
       {tab === 'day' && (
         <>
           <div className="drvweeks">
-            <button className={weekOf === thisWeek ? 'on' : ''} onClick={() => setDay(today())}>This week</button>
-            <button className={weekOf === addDays(thisWeek, 7) ? 'on' : ''} onClick={() => setDay(addDays(thisWeek, 8))}>Next week</button>
+            <button aria-label="Previous week" className="drvstep" onClick={() => setDay(addDays(day, -7))}>‹</button>
+            <DatePickerButton className="drvpick" label={weekOf === thisWeek ? 'This week' : weekOf === addDays(thisWeek, 7) ? 'Next week' : `Week of ${md(weekOf)}`} value={day} week marks={marks} onPick={setDay} />
+            <button aria-label="Next week" className="drvstep" onClick={() => setDay(addDays(day, 7))}>›</button>
+            {day !== today() && <button className="drvtoday" onClick={() => setDay(today())}>Today</button>}
           </div>
           <div className="drvdays">
             {days.map(d => (

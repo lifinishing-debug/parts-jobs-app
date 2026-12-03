@@ -38,7 +38,7 @@ export function partLabel(line, data, { withJob = true, withPo = false } = {}) {
   const cust = data.customerById[job?.customer_id]
   const due = dueOf(line, job)
   const bits = [
-    `${cust?.name || 'No customer'}:`,
+    `${cust ? cust.short_name || cust.name : 'No customer'}:`,
     line.quantity?.toLocaleString(),
     part?.part_number,
     finishShortOf(line.finish || part?.finish, data),

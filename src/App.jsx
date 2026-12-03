@@ -13,7 +13,7 @@ import Driver from './components/Driver'
 import './App.css'
 
 const NAV = [
-  ['dashboard', 'Dashboard'], ['jobs', 'Jobs'], ['customers', 'Customers'],
+  ['calendar', 'Calendar'], ['jobs', 'Jobs'], ['customers', 'Customers'],
   ['vendors', 'Vendors'], ['parts', 'Parts'], ['profit', 'Profit'],
 ]
 
@@ -38,7 +38,7 @@ export default function App() {
 
 function Shell() {
   const data = useData()
-  const [page, setPage] = useState('dashboard')
+  const [page, setPage] = useState('calendar')
   const [jobId, setJobId] = useState(null)
   const [jobFilter, setJobFilter] = useState('open')
   const [panels, setPanels] = useState([])
@@ -109,7 +109,7 @@ function Shell() {
           )}
           {data.loaded && !data.error && (
             <>
-              {page === 'dashboard' && <Board />}
+              {page === 'calendar' && <Board />}
               {page === 'jobs' && <JobsPage selectedId={jobId} setSelectedId={setJobId} filter={jobFilter} setFilter={setJobFilter} />}
               {page === 'customers' && <CustomersPage />}
               {page === 'vendors' && <VendorsPage />}

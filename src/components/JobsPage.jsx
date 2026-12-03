@@ -29,10 +29,10 @@ export default function JobsPage({ selectedId, setSelectedId, filter, setFilter 
       <div className="pagehead">
         <h1>Jobs</h1><div className="spacer" />
         <HelpButton title="Jobs help">
-          <p>• Pick a job on the left to see its lines. Click a line to edit it, including its due date. The flame marks a line HOT everywhere, including the Parts Board.</p>
+          <p>• Pick a job on the left to see its lines. Click a line to edit it, including its due date. The flame marks a line HOT everywhere, including the Calendar.</p>
           <p>• Amount is the customer total for the line; Vendor Amt is what the vendor charges for it.</p>
           <p>• Print lets you choose the date on the invoice, packing list and cert. Printing the invoice marks the job invoiced.</p>
-          <p>• New lines also show up in Unassigned on the Parts Board.</p>
+          <p>• New lines also show up in Unassigned on the Calendar.</p>
         </HelpButton>
         <button className="btn primary" onClick={() => openPanel({ type: 'job-form' })}><Icon name="plus" size={16} /> New job</button>
       </div>

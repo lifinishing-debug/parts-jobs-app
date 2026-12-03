@@ -3,9 +3,10 @@ import { api, useData } from '../lib/data'
 import { addDays, dow, isWeekend, longDay, md, occursOn, REPEATS, repeatLabel, today, weekDays, weekStart } from '../lib/dates'
 import { partLabel, PERSONAL, stageLook, STOP, vendorShort } from '../lib/board'
 import { Confirm, HelpButton, HotTag, useUI } from './ui'
+import DatePickerButton from './DatePicker'
 
 /*
-  Parts Board (the Dashboard). Everything here is board-only: moving parts, stages, stops,
+  Calendar (the office board). Everything here is board-only: moving parts, stages, stops,
   personal items and clearing never change a job, part, price, PO or invoice.
   The one shared thing is HOT, which lives on the job line.
 */
@@ -13,7 +14,8 @@ export default function Board() {
   const data = useData()
   const { stages, stageById, stageByKey, lineById, jobById, vendors, vendorById, reload } = data
   const { openPanel, showJob, toast } = useUI()
-  const [week, setWeek] = useState(weekStart(today()))
+  const [focus, setFocus] = useState(today())
+  const week = weekStart(focus)
   const [items, setItems] = useState(data.bitems)
   const [entries, setEntries] = useState(data.bentries)
   const [menu, setMenu] = useState(null)
@@ -25,6 +27,7 @@ export default function Board() {
   useEffect(() => { setEntries(data.bentries) }, [data.bentries])
 
   const days = weekDays(week)
+  const marks = useMemo(() => new Set([...items.filter(x => x.loc === 'day' && x.day).map(x => x.day), ...entries.filter(e => !e.repeat).map(e => e.day)]), [items, entries])
   const todayIso = today()
   const daySlots = useMemo(() => Object.fromEntries(data.bdays.map(d => [d.day, d.slots])), [data.bdays])
   const newStage = stageByKey.new
@@ -169,15 +172,16 @@ export default function Board() {
   return (
     <div className="board">
       <div className="pagehead">
-        <h1>Parts Board</h1>
+        <h1>Calendar</h1>
         <div className="spacer" />
         <a className="btn secondary" href="/driver" target="_blank" rel="noreferrer">Driver view ↗</a>
-        <HelpButton title="Parts Board help">
+        <HelpButton title="Calendar help">
           <p>• New job lines land in <b>Unassigned</b>. Drag them wherever they belong.</p>
           <p>• Drag anything anywhere: Unassigned, a vendor box, or any calendar slot. Dropping on a filled slot, or on the thin line between two, slides the others down. Empty slots stay as spacing.</p>
           <p>• Click an empty slot, or the + that appears between two, to add a <b>stop</b> (a vendor or a custom stop) or a <b>personal item</b> that can repeat. The driver sees stops and parts in slot order, never Unassigned or personal items.</p>
           <p>• Click a part to pick its stage (names and colors are set in Settings), mark it HOT, or open its job or part. Colors only change this way.</p>
           <p>• Delivered parts go to the Delivered list. “Not delivered” puts one back; “Clear” removes it from the board after asking.</p>
+          <p>• Click the <b>Week of …</b> date to open a month calendar and jump to any day. Days with something on them have a dot.</p>
           <p>• The board is separate from the rest of the app: nothing here changes a job, part, price, PO or invoice. Only HOT is shared.</p>
         </HelpButton>
       </div>
@@ -197,11 +201,11 @@ export default function Board() {
 
       <section className="card bcal">
         <div className="bcalhead">
-          <b>Week of {longDay(week)}</b>
+          <DatePickerButton label={`Week of ${longDay(week)}`} value={focus} week marks={marks} onPick={setFocus} />
           <div className="spacer" />
-          <button className="btn secondary small" onClick={() => setWeek(addDays(week, -7))}>‹ Prev</button>
-          <button className="btn secondary small" onClick={() => setWeek(weekStart(today()))}>This week</button>
-          <button className="btn secondary small" onClick={() => setWeek(addDays(week, 7))}>Next ›</button>
+          <button className="btn secondary small" onClick={() => setFocus(addDays(focus, -7))}>‹ Prev</button>
+          <button className="btn secondary small" onClick={() => setFocus(today())}>This week</button>
+          <button className="btn secondary small" onClick={() => setFocus(addDays(focus, 7))}>Next ›</button>
         </div>
         <div className="bdays">
           {days.map(day => {

@@ -437,9 +437,9 @@ table.grid tfoot td{font-weight:700;border-bottom:0;border-top:2px solid var(--b
 .drv{max-width:560px;margin:0 auto;padding:0 12px 40px;background:var(--bg);min-height:100vh}
 .drvhead{display:flex;align-items:center;gap:8px;padding:12px 0;font-size:18px}
 .drvtabs,.drvweeks{display:flex;gap:6px;margin-bottom:10px}
-.drvtabs button,.drvweeks button{flex:1;height:40px;border:1px solid var(--border);background:#fff;border-radius:6px;font-weight:600;font-size:15px;cursor:pointer}
-.drvtabs button.on,.drvweeks button.on{background:var(--nav);color:#fff;border-color:var(--nav)}
-.drvweeks button{height:34px;font-size:14px}
+.drvtabs button,.drvweeks>button{flex:1;height:40px;border:1px solid var(--border);background:#fff;border-radius:6px;font-weight:600;font-size:15px;cursor:pointer}
+.drvtabs button.on,.drvweeks>button.on{background:var(--nav);color:#fff;border-color:var(--nav)}
+.drvweeks>button{height:40px;font-size:14px}
 .drvdays{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:10px}
 .drvdays button{border:1px solid var(--border);background:#fff;border-radius:6px;padding:5px 0;display:flex;flex-direction:column;align-items:center;cursor:pointer;position:relative;font-size:12px}
 .drvdays button.wk{background:#f0f1f3}
@@ -467,3 +467,35 @@ table.grid tfoot td{font-weight:700;border-bottom:0;border-top:2px solid var(--b
 /* board text bold, same weight on parts, stops and personal items */
 .bcard,.bentry,.bdone span{font-weight:700}
 .bpo{flex:none;font-size:10px;font-weight:800;background:rgba(255,255,255,.85);color:#393a3d;border:1px solid rgba(0,0,0,.25);border-radius:3px;padding:0 4px;white-space:nowrap}
+
+/* ---------- round 5: month date picker ---------- */
+.dpick{position:relative;display:inline-block}
+.dpickbtn{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 12px;border:1px solid var(--border);background:#fff;border-radius:6px;font-weight:700;font-size:15px;cursor:pointer;color:inherit;font-family:inherit}
+.dpickbtn:hover{border-color:var(--blue);color:var(--blue)}
+.dpickcaret{font-size:11px;opacity:.6}
+.dpickpop{position:absolute;z-index:60;top:calc(100% + 6px);left:0;background:#fff;border:1px solid var(--border);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:12px}
+.mcal{width:268px}
+.mcalhead{display:flex;align-items:center;gap:4px;margin-bottom:6px}
+.mcalhead b{flex:1;font-size:15px}
+.mcalhead button{width:30px;height:30px;border:0;background:transparent;border-radius:50%;font-size:18px;cursor:pointer}
+.mcalhead button:hover{background:#eef0f2}
+.mcalgrid{display:grid;grid-template-columns:repeat(7,1fr);row-gap:2px}
+.mcaldow{text-align:center;font-size:11px;font-weight:700;color:var(--muted);padding:4px 0}
+.mcalday{position:relative;height:34px;border:0;background:transparent;font-size:13px;cursor:pointer;color:inherit;font-family:inherit}
+.mcalday:hover{background:#eef0f2;border-radius:50%}
+.mcalday.out{color:#b5b8bd}
+.mcalday.wk{background:var(--blue-l)}
+.mcalday.wkstart{border-radius:17px 0 0 17px}
+.mcalday.wkend{border-radius:0 17px 17px 0}
+.mcalday.today{color:var(--blue);font-weight:800}
+.mcalday.sel{background:var(--blue);color:#fff;border-radius:50%;font-weight:700}
+.mcalday i{position:absolute;left:50%;bottom:3px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--green)}
+.mcalday.sel i{background:#fff}
+.mcalfoot{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:8px;padding-top:8px;border-top:1px solid var(--border)}
+.mcalfoot input{height:30px;border:1px solid var(--border);border-radius:5px;padding:0 6px;font-family:inherit}
+.drvweeks{align-items:center}
+.drvweeks .drvstep{flex:none;width:44px;font-size:20px}
+.drvpick{flex:1}
+.drvpick .dpickbtn{width:100%;justify-content:center;height:40px}
+.drvpick .dpickpop{left:50%;transform:translateX(-50%)}
+.drvweeks .drvtoday{flex:none;width:auto;padding:0 12px}

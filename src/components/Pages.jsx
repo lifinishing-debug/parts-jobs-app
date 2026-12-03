@@ -313,8 +313,8 @@ export function SettingsPage() {
       <div className="pagehead"><h1>Settings</h1><div className="spacer" />
         <HelpButton title="Settings help">
           <p>• <b>Company info</b> prints at the top of all paperwork.</p>
-          <p>• <b>Board stages</b> are the colors you pick for a part on the Parts Board. Rename them, change the color, or add your own. New and Delivered can be renamed but not deleted.</p>
-          <p>• <b>Short names</b> for finishes and vendors keep the board and driver view compact. Paperwork always uses the full name.</p>
+          <p>• <b>Board stages</b> are the colors you pick for a part on the Calendar. Rename them, change the color, or add your own. New and Delivered can be renamed but not deleted.</p>
+          <p>• <b>Short names</b> for finishes, customers and vendors keep the board and driver view compact. Paperwork always uses the full name.</p>
         </HelpButton>
       </div>
       <div className="card" style={{ maxWidth: 720 }}>
@@ -336,7 +336,8 @@ export function SettingsPage() {
       </div>
       <StagesCard />
       <FinishesCard />
-      <VendorShortCard />
+      <ShortNamesCard kind="customers" />
+      <ShortNamesCard kind="vendors" />
     </>
   )
 }
@@ -407,7 +408,7 @@ function FinishesCard() {
             {!finishes.length && <tr><td colSpan="5"><Empty>No finishes yet. Add your first one above.</Empty></td></tr>}
           </tbody>
         </table>
-        <p className="muted small" style={{ marginTop: 10 }}>Renaming a finish updates the parts that use it. Past jobs keep the name they were run with. Removing a finish only takes it off the list. Short names are used only on the Parts Board and the driver view.</p>
+        <p className="muted small" style={{ marginTop: 10 }}>Renaming a finish updates the parts that use it. Past jobs keep the name they were run with. Removing a finish only takes it off the list. Short names are used only on the Calendar and the driver view.</p>
       </div>
     </div>
   )
@@ -421,7 +422,7 @@ function ShortInput({ value, onSave, placeholder = 'e.g. CA' }) {
   return <input className="plaininput" style={{ height: 32 }} value={v} placeholder={placeholder} onChange={e => setV(e.target.value)} onBlur={done} onKeyDown={e => { if (e.key === 'Enter') e.target.blur() }} />
 }
 
-/* Board stages: the names and colors you pick for a part on the Parts Board */
+/* Board stages: the names and colors you pick for a part on the Calendar */
 function StagesCard() {
   const { stages, bitems, reload } = useData()
   const { toast } = useUI()
@@ -441,7 +442,7 @@ function StagesCard() {
   }
   return (
     <div className="card" style={{ maxWidth: 720, marginTop: 16 }}>
-      <div className="cardhead">Board stages <span className="muted small" style={{ fontWeight: 400, marginLeft: 8 }}>Picked by hand on the Parts Board; colors never change on their own</span></div>
+      <div className="cardhead">Board stages <span className="muted small" style={{ fontWeight: 400, marginLeft: 8 }}>Picked by hand on the Calendar; colors never change on their own</span></div>
       <div style={{ padding: '14px 20px 20px' }}>
         <table className="grid">
           <thead><tr><th style={{ width: 70 }}>Color</th><th>Name</th><th style={{ width: 130 }}>Looks like</th><th className="num">On board</th><th></th></tr></thead>
@@ -471,20 +472,24 @@ function StagesCard() {
   )
 }
 
-/* Vendor short names for the board and driver view */
-function VendorShortCard() {
-  const { vendors, reload } = useData()
+/* Customer and vendor short names, used only on the Calendar and driver view */
+function ShortNamesCard({ kind }) {
+  const data = useData()
   const { toast } = useUI()
-  const save = async (id, v) => { try { await api.vendorShort(id, v); await reload(); toast('Short name saved') } catch (e) { toast('Something went wrong: ' + e.message, 'error') } }
+  const isCust = kind === 'customers'
+  const rows = isCust ? data.customers : data.vendors
+  const save = async (id, v) => {
+    try { await (isCust ? api.customerShort : api.vendorShort)(id, v); await data.reload(); toast('Short name saved') } catch (e) { toast('Something went wrong: ' + e.message, 'error') }
+  }
   return (
-    <div className="card" style={{ maxWidth: 720, marginTop: 16, marginBottom: 30 }}>
-      <div className="cardhead">Vendor short names <span className="muted small" style={{ fontWeight: 400, marginLeft: 8 }}>Used only on the Parts Board and driver view</span></div>
+    <div className="card" style={{ maxWidth: 720, marginTop: 16, marginBottom: isCust ? 0 : 30 }}>
+      <div className="cardhead">{isCust ? 'Customer' : 'Vendor'} short names <span className="muted small" style={{ fontWeight: 400, marginLeft: 8 }}>Used only on the Calendar and driver view</span></div>
       <div style={{ padding: '14px 20px 20px' }}>
         <table className="grid">
-          <thead><tr><th>Vendor</th><th style={{ width: 200 }}>Short name</th></tr></thead>
+          <thead><tr><th>{isCust ? 'Customer' : 'Vendor'}</th><th style={{ width: 200 }}>Short name</th></tr></thead>
           <tbody>
-            {vendors.map(v => <tr key={v.id}><td>{v.name}</td><td><ShortInput value={v.short_name} placeholder="e.g. QMF" onSave={x => save(v.id, x)} /></td></tr>)}
-            {!vendors.length && <tr><td colSpan="2"><Empty>No vendors yet.</Empty></td></tr>}
+            {rows.map(r => <tr key={r.id}><td>{r.name}</td><td><ShortInput value={r.short_name} placeholder={isCust ? 'e.g. York' : 'e.g. QMF'} onSave={x => save(r.id, x)} /></td></tr>)}
+            {!rows.length && <tr><td colSpan="2"><Empty>No {kind} yet.</Empty></td></tr>}
           </tbody>
         </table>
       </div>

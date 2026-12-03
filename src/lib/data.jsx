@@ -31,7 +31,7 @@ export function DataProvider({ children }) {
   const reload = useCallback(async () => {
     try {
       const [customers, vendors, parts, jobs, lines, lots, photos, pos, finishes, stages, bitems, bentries, bdays, settingsRows] = await Promise.all([
-        fetchAll('customers', `id, name, notes, ${CONTACT}, created_at`),
+        fetchAll('customers', `id, name, short_name, notes, ${CONTACT}, created_at`),
         fetchAll('vendors', `id, name, short_name, notes, ${CONTACT}, created_at`),
         fetchAll('parts', 'id, part_number, finish, notes, customer_price, vendor_price, usual_partner_id, customer_id, created_at'),
         fetchAll('jobs', 'id, job_number, customer_id, customer_po, partner_id, status, notes, customer_total, vendor_total, due_date, paper_date, created_at, updated_at'),
@@ -243,6 +243,9 @@ export const api = {
   },
   async finishShort(id, short_name) {
     check(await supabase.from('finishes').update({ short_name: (short_name || '').trim() || null }).eq('id', id))
+  },
+  async customerShort(id, short_name) {
+    check(await supabase.from('customers').update({ short_name: (short_name || '').trim() || null }).eq('id', id))
   },
   async vendorShort(id, short_name) {
     check(await supabase.from('vendors').update({ short_name: (short_name || '').trim() || null }).eq('id', id))
