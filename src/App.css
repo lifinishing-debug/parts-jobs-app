@@ -686,3 +686,8 @@ table.grid tfoot td{font-weight:700;border-bottom:0;border-top:2px solid var(--b
 .orderbtns{white-space:nowrap}
 .orderbtns .iconbtn{width:26px;height:26px;font-size:11px}
 .orderbtns .iconbtn:disabled{opacity:.25;cursor:default}
+/* job line: keep the two due-date buttons and the part note from touching */
+.duerow{gap:3px;margin:3px 0 4px;align-items:center}
+.duerow .duebtnwrap{display:inline-flex}
+.duebtn{line-height:16px;display:inline-flex;align-items:center}
+.jobgrid .partcell .clip{display:block;line-height:1.35;margin-top:1px}
