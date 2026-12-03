@@ -1,19 +1,22 @@
 import { useState } from 'react'
-import { useData } from '../lib/data'
+import { api, useData } from '../lib/data'
 import { addDays, dow, isWeekend, longDay, md, occursOn, today, weekDays, weekStart } from '../lib/dates'
-import { entryLook, partLabel, stageLook, vendorShort } from '../lib/board'
+import { custDueOf, entryLook, partLabel, stageLook, vendDueOf, vendorShort } from '../lib/board'
 import { HelpButton, HotTag, Thumb } from './ui'
 import DatePickerButton from './DatePicker'
 
 /*
-  Driver view (phone). Read only. Shows stops and parts in slot order for a day,
-  and what is at each vendor. Never shows prices, jobs, Unassigned or personal items.
+  Driver view (phone). Shows stops and parts in slot order for a day, and what is at each vendor.
+  The driver can change a part's stage (its color) and tap a part for its details and photos.
+  Never shows prices, Unassigned or personal items, and can't change anything else.
 */
 export default function Driver() {
   const data = useData()
   const [tab, setTab] = useState('day')
   const [day, setDay] = useState(today())
   const [photo, setPhoto] = useState(null)
+  const [open, setOpen] = useState(null) // board item id whose details are showing
+  const [saving, setSaving] = useState(false)
 
   if (!data.loaded) return <div className="drv"><div className="loading">Loading…</div></div>
   if (data.error) return <div className="drv"><div className="card errorcard">Couldn’t load. <button className="btn secondary" onClick={data.reload}>Try again</button></div></div>
@@ -22,7 +25,9 @@ export default function Driver() {
   const items = data.bitems.map(it => {
     const line = lineById[it.job_part_id]
     return { ...it, line, job: line && jobById[line.job_id], stage: stageById[it.stage_id] || stageByKey.new }
-  }).filter(x => x.line && x.job && x.loc !== 'cleared' && x.stage?.key !== 'done' && x.loc !== 'pool')
+  }).filter(x => x.line && x.job && x.loc !== 'cleared' && x.loc !== 'pool')
+  // Delivered parts stay on their day (so the driver sees what he marked) but leave the vendor lists
+  const atVendor = items.filter(x => x.stage?.key !== 'done')
 
   const thisWeek = weekStart(today())
   const weekOf = weekStart(day)
@@ -40,13 +45,14 @@ export default function Driver() {
     const L = stageLook(x.stage)
     const ph = mainPhotoByPart[x.line.part_id]
     return (
-      <div className="drvrow" style={{ background: L.bg, color: L.fg, borderColor: L.border, borderStyle: L.style }}>
-        <Thumb photo={ph} size={44} onClick={ph ? () => setPhoto(ph) : undefined} />
+      <div className="drvrow tap" role="button" tabIndex={0} onClick={() => setOpen(x.id)} style={{ background: L.bg, color: L.fg, borderColor: L.border, borderStyle: L.style }}>
+        <Thumb photo={ph} size={44} />
         <div className="drvtext">
           <b>{partLabel(x.line, data, { withJob: false })}</b>
-          <small>{L.name}</small>
+          <small>{x.stage?.key === 'done' ? '✓ ' : ''}{L.name}</small>
         </div>
         {x.line.hot && <HotTag />}
+        <span className="drvchev" aria-hidden="true">›</span>
       </div>
     )
   }
@@ -63,8 +69,8 @@ export default function Driver() {
           <p>• <b>Schedule</b> shows your stops for the chosen day, in order. Light blue is a stop; parts show in the color the office gave them.</p>
           <p>• Tap the week button to open a month calendar and pick any day (days with stops have a dot). Use ‹ › to move a week at a time, then tap a day.</p>
           <p>• <b>Vendors</b> shows what is at each vendor right now.</p>
-          <p>• Tap a part’s picture to see it larger.</p>
-          <p>• This screen is view only. Call the office for changes.</p>
+          <p>• Tap a part to see its details and photos, and to change its <b>status</b> (color). Tap a photo to see it larger.</p>
+          <p>• You can only change a part’s status here. Call the office for anything else.</p>
         </HelpButton>
       </header>
 
@@ -104,7 +110,7 @@ export default function Driver() {
       )}
 
       {tab === 'vendors' && vendors.map(v => {
-        const list = items.filter(x => x.loc === 'vendor' && x.vendor_id === v.id)
+        const list = atVendor.filter(x => x.loc === 'vendor' && x.vendor_id === v.id)
         return (
           <section key={v.id} className="drvvendor">
             <h3>{v.name}{v.short_name && v.short_name !== v.name ? <small> ({vendorShort(v)})</small> : null}<em>{list.length}</em></h3>
@@ -113,6 +119,67 @@ export default function Driver() {
           </section>
         )
       })}
+
+      {open && (() => {
+        const x = items.find(i => i.id === open)
+        if (!x) return null
+        const part = data.partById[x.line.part_id]
+        const cust = data.customerById[x.job.customer_id]
+        const v = vendorById[x.line.vid]
+        const po = x.line.vendor_po_id && data.pos.find(p => p.id === x.line.vendor_po_id)
+        const pics = data.photos.filter(p => p.part_id === x.line.part_id)
+        const cd = custDueOf(x.line, x.job), vd = vendDueOf(x.line)
+        const setStage = async st => {
+          if (saving || st.id === x.stage?.id) return
+          setSaving(true)
+          try { await api.boardItem(x.id, { stage_id: st.id }); await data.reload() } catch (e) { alert('Could not save: ' + e.message) }
+          setSaving(false)
+        }
+        return (
+          <div className="drvsheetwrap" onClick={() => setOpen(null)}>
+            <div className="drvsheet" onClick={e => e.stopPropagation()} role="dialog" aria-label="Part details">
+              <div className="drvsheethead">
+                <b>{part?.part_number}</b>{x.line.hot && <HotTag />}
+                <div className="spacer" />
+                <button className="phback" onClick={() => setOpen(null)} aria-label="Close">×</button>
+              </div>
+              <div className="drvfacts">
+                <div><span>Customer</span>{cust?.name || '—'}</div>
+                <div><span>Quantity</span>{x.line.quantity?.toLocaleString()} pcs</div>
+                <div><span>Finish</span>{x.line.finish || part?.finish || '—'}</div>
+                <div><span>Vendor</span>{v?.name || '—'}{po ? ` · PO ${po.po_number}` : ''}</div>
+                <div><span>Customer PO</span>{x.job.customer_po || '—'}</div>
+                <div><span>Our job</span>{x.job.job_number}</div>
+                <div><span>Due</span>{cd ? `Customer ${md(cd)}` : 'Customer —'}{vd ? ` · Vendor ${md(vd)}` : ''}</div>
+                {part?.notes && <div><span>Notes</span>{part.notes}</div>}
+              </div>
+              <div className="drvlbl">Status</div>
+              <div className="drvstages">
+                {data.stages.filter(s => s.key !== 'new').map(s => {
+                  const S = stageLook(s)
+                  const on = s.id === x.stage?.id
+                  return (
+                    <button key={s.id} className={'drvstage' + (on ? ' on' : '')} disabled={saving} onClick={() => setStage(s)}
+                      style={{ background: S.bg, color: S.fg, borderColor: on ? '#1a73e8' : S.border, borderStyle: S.style }}>
+                      {on ? '✓ ' : ''}{s.name}
+                    </button>
+                  )
+                })}
+              </div>
+              {pics.length > 0 && <>
+                <div className="drvlbl">Photos</div>
+                <div className="phgrid">
+                  {pics.map(p => (
+                    <button key={p.id} className="phcell" onClick={() => setPhoto(p)} aria-label="Open photo">
+                      <img src={p.thumb_path || p.storage_path} alt="" loading="lazy" />
+                    </button>
+                  ))}
+                </div>
+              </>}
+            </div>
+          </div>
+        )
+      })()}
 
       {photo && (
         <div className="lightbox" onClick={() => setPhoto(null)}>

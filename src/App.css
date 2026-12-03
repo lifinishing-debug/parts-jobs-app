@@ -655,3 +655,16 @@ table.grid tfoot td{font-weight:700;border-bottom:0;border-top:2px solid var(--b
 .phlight .phlightbtns button{position:static;font-size:15px;height:44px;padding:0 16px}
 .phlight .phlightbtns .btn.secondary{background:#fff;border:1px solid #8d9096;color:#202124}
 .phlabel{font-size:12px;font-weight:700;color:#70757a;text-transform:uppercase;letter-spacing:.5px;margin:2px 2px 6px}
+
+/* driver: part details sheet */
+.drvrow.tap{cursor:pointer}
+.drvchev{font-size:22px;opacity:.5;flex:none}
+.drvsheetwrap{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:60;display:flex;align-items:flex-end;justify-content:center}
+.drvsheet{background:#fff;width:100%;max-width:560px;max-height:88vh;overflow:auto;border-radius:16px 16px 0 0;padding:14px 16px 24px}
+.drvsheethead{display:flex;align-items:center;gap:8px;font-size:20px;margin-bottom:8px}
+.drvfacts{display:grid;gap:5px;font-size:15px;margin-bottom:12px}
+.drvfacts span{display:inline-block;width:104px;color:#70757a;font-size:13px}
+.drvlbl{font-size:12px;font-weight:700;color:#70757a;text-transform:uppercase;letter-spacing:.5px;margin:12px 0 6px}
+.drvstages{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.drvstage{border:2px solid;border-radius:8px;min-height:46px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit}
+.drvstage.on{box-shadow:0 0 0 2px #1a73e8}
