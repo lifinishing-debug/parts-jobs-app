@@ -47,14 +47,14 @@ export default function Photos({ partId }) {
       <div className="phototools">
         <button className="btn secondary" disabled={busy} onClick={() => camRef.current?.click()}><Icon name="camera" size={16} /> Take photo</button>
         <button className="btn secondary" disabled={busy} onClick={() => fileRef.current?.click()}><Icon name="plus" size={16} /> Upload</button>
-        {busy && <span className="muted">Uploading…</span>}
+        {busy && <span className="muted">Shrinking and uploading…</span>}
         <input ref={camRef} type="file" accept="image/*" capture="environment" hidden onChange={upload} />
-        <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={upload} />
+        <input ref={fileRef} type="file" accept="image/*,.heic,.heif" multiple hidden onChange={upload} />
       </div>
       <div className="photos">
         {photos.map(p => (
           <button className={'photo' + (main?.id === p.id ? ' main' : '')} key={p.id} onClick={() => open(p)}>
-            <img src={p.storage_path} alt={p.caption || ''} loading="lazy" />
+            <img src={p.thumb_path || p.storage_path} alt={p.caption || ''} loading="lazy" />
             {main?.id === p.id && <em className="mainbadge"><Icon name="star" size={11} /> Main</em>}
             <span>{p.caption || dateFmt(p.created_at)}</span>
           </button>

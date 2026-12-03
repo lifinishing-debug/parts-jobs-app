@@ -85,7 +85,7 @@ export const HotTag = () => <span className="hottag"><Icon name="flame" size={12
 /* Small square photo of a part (its main photo), or a blank box */
 export function Thumb({ photo, size = 36, onClick }) {
   return photo
-    ? <img className="thumb" src={photo.storage_path} alt="" loading="lazy" style={{ width: size, height: size }} onClick={onClick} />
+    ? <img className="thumb" src={photo.thumb_path || photo.storage_path} alt="" loading="lazy" style={{ width: size, height: size }} onClick={onClick} />
     : <span className="thumb none" style={{ width: size, height: size }}><Icon name="camera" size={Math.round(size / 2.4)} /></span>
 }
 

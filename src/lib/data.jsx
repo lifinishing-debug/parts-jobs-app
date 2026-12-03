@@ -1,7 +1,16 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { shrinkPhoto } from './images'
 import { supabase } from '../supabase'
 
 const BUCKET = 'part-photos'
+
+// Storage path inside the bucket, from a public URL
+const storagePathOf = url => {
+  if (!url) return null
+  const marker = `/${BUCKET}/`
+  const at = url.indexOf(marker)
+  return at >= 0 ? decodeURIComponent(url.slice(at + marker.length).split('?')[0]) : null
+}
 
 // Supabase returns at most 1000 rows per request, so page through everything.
 async function fetchAll(table, select, order = 'created_at') {
@@ -37,7 +46,7 @@ export function DataProvider({ children }) {
         fetchAll('jobs', 'id, job_number, customer_id, customer_po, partner_id, status, notes, customer_total, vendor_total, due_date, paper_date, created_at, updated_at'),
         fetchAll('job_parts', 'id, job_id, part_id, quantity, customer_price, vendor_price, vendor_id, finish, hot, price_type, cost_type, vendor_lot_id, vendor_po_id, due_date, vendor_due_date, created_at'),
         fetchAll('job_vendor_lots', 'id, job_id, vendor_id, amount, note, po_id, created_at'),
-        fetchAll('part_photos', 'id, part_id, storage_path, caption, is_main, created_at'),
+        fetchAll('part_photos', 'id, part_id, storage_path, thumb_path, caption, is_main, created_at'),
         fetchAll('vendor_pos', 'id, po_number, job_id, vendor_id, total, status, po_date, created_at'),
         fetchAll('finishes', 'id, name, short_name, created_at'),
         fetchAll('board_stages', 'id, key, name, color, dashed, sort, created_at'),
@@ -175,12 +184,35 @@ export const api = {
   },
 
   /* photos (parts only) */
+  // Photos are shrunk in the browser first (WebP ~1600 px + ~400 px thumbnail); originals are not kept
   async uploadPhoto(file, partId) {
-    const ext = (file.name.split('.').pop() || 'jpg').toLowerCase()
-    const path = `${partId}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`
-    check(await supabase.storage.from(BUCKET).upload(path, file, { contentType: file.type || undefined }))
-    const { data } = supabase.storage.from(BUCKET).getPublicUrl(path)
-    return check(await supabase.from('part_photos').insert({ part_id: partId, storage_path: data.publicUrl }).select().single())
+    const { main, thumb, ext } = await shrinkPhoto(file)
+    const base = `${partId}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+    const up = async (blob, path) => {
+      check(await supabase.storage.from(BUCKET).upload(path, blob, { contentType: blob.type, cacheControl: '31536000' }))
+      return supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl
+    }
+    const storage_path = await up(main, `${base}.${ext}`)
+    const thumb_path = await up(thumb, `${base}_t.${ext}`)
+    return check(await supabase.from('part_photos').insert({ part_id: partId, storage_path, thumb_path }).select().single())
+  },
+  // One-time: shrink a photo saved before shrinking existed, then remove the big original
+  async shrinkOldPhoto(photo) {
+    const res = await fetch(photo.storage_path)
+    if (!res.ok) throw new Error('Could not download the photo')
+    const blob = await res.blob()
+    const { main, thumb, ext } = await shrinkPhoto(new File([blob], photo.storage_path.split('/').pop() || 'photo', { type: blob.type }))
+    const base = `${photo.part_id}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+    const up = async (b, path) => {
+      check(await supabase.storage.from(BUCKET).upload(path, b, { contentType: b.type, cacheControl: '31536000' }))
+      return supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl
+    }
+    const storage_path = await up(main, `${base}.${ext}`)
+    const thumb_path = await up(thumb, `${base}_t.${ext}`)
+    check(await supabase.from('part_photos').update({ storage_path, thumb_path }).eq('id', photo.id))
+    const old = storagePathOf(photo.storage_path)
+    if (old) await supabase.storage.from(BUCKET).remove([old])
+    return { before: blob.size, after: main.size + thumb.size }
   },
   async updatePhoto(id, fields) {
     check(await supabase.from('part_photos').update(clean(fields)).eq('id', id))
@@ -190,12 +222,8 @@ export const api = {
     check(await supabase.from('part_photos').update({ is_main: true }).eq('id', photoId))
   },
   async deletePhoto(photo) {
-    const marker = `/${BUCKET}/`
-    const at = photo.storage_path.indexOf(marker)
-    if (at >= 0) {
-      const path = decodeURIComponent(photo.storage_path.slice(at + marker.length))
-      check(await supabase.storage.from(BUCKET).remove([path]))
-    }
+    const paths = [photo.storage_path, photo.thumb_path].map(storagePathOf).filter(Boolean)
+    if (paths.length) check(await supabase.storage.from(BUCKET).remove(paths))
     check(await supabase.from('part_photos').delete().eq('id', photo.id))
   },
 

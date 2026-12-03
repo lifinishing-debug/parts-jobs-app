@@ -103,7 +103,7 @@ function JobSheet({ job, jobLines, date }) {
             const po = l.vendor_po_id && pos.find(x => x.id === l.vendor_po_id)
             return (
               <tr key={l.id}>
-                <td>{ph && <img className="pdthumb" src={ph.storage_path} alt="" />}</td>
+                <td>{ph && <img className="pdthumb" src={ph.thumb_path || ph.storage_path} alt="" />}</td>
                 <td><b>{p?.part_number}</b>{l.hot && <span className="pdhottag">HOT</span>}{p?.notes && <div className="pdpartnote">{p.notes}</div>}</td>
                 <td>{l.finish || p?.finish || '—'}</td>
                 <td className="num">{l.quantity?.toLocaleString()}</td>
@@ -199,7 +199,7 @@ function PoDoc({ poNum, vendor, rows, lot, total, settings, partById, mainPhotoB
             const inLot = lot && (l.vendor_lot_id === lot.id || l.inLot)
             return (
               <tr key={l.id}>
-                <td>{ph && <img className="pdthumb" src={ph.storage_path} alt="" />}</td>
+                <td>{ph && <img className="pdthumb" src={ph.thumb_path || ph.storage_path} alt="" />}</td>
                 <td>{jobById[l.job_id]?.job_number}</td>
                 <td><b>{p?.part_number}</b>{p?.notes && <div className="pdpartnote">{p.notes}</div>}</td>
                 <td>{l.finish || p?.finish || '—'}</td>

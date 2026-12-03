@@ -336,6 +336,7 @@ export function SettingsPage() {
       </div>
       <StagesCard />
       <FinishesCard />
+      <PhotoShrinkCard />
       <ShortNamesCard kind="customers" />
       <ShortNamesCard kind="vendors" />
     </>
@@ -492,6 +493,37 @@ function ShortNamesCard({ kind }) {
             {!rows.length && <tr><td colSpan="2"><Empty>No {kind} yet.</Empty></td></tr>}
           </tbody>
         </table>
+      </div>
+    </div>
+  )
+}
+
+/* One-time: shrink photos saved before photos were shrunk on upload */
+function PhotoShrinkCard() {
+  const { photos, reload } = useData()
+  const { toast } = useUI()
+  const old = photos.filter(p => !p.thumb_path)
+  const [prog, setProg] = useState(null)
+  if (!old.length && !prog) return null
+  const run = async () => {
+    let before = 0, after = 0, done = 0, failed = 0
+    setProg({ done, total: old.length })
+    for (const p of old) {
+      try { const r = await api.shrinkOldPhoto(p); before += r.before; after += r.after } catch { failed++ }
+      done++
+      setProg({ done, total: old.length })
+    }
+    await reload()
+    const mb = n => (n / 1048576).toFixed(1)
+    setProg({ done, total: old.length, msg: `Done: ${mb(before)} MB became ${mb(after)} MB.${failed ? ` ${failed} could not be shrunk.` : ''}` })
+    toast('Older photos shrunk')
+  }
+  return (
+    <div className="card" style={{ maxWidth: 720, marginTop: 16 }}>
+      <div className="cardhead">Older photos</div>
+      <div style={{ padding: '14px 20px 18px', display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+        <span>{prog?.msg || (prog ? `Shrinking ${prog.done} of ${prog.total}…` : `${old.length} photo${old.length === 1 ? '' : 's'} saved before photos were shrunk on upload. Shrinking makes them load faster and use much less storage. The big originals are removed.`)}</span>
+        {!prog && <button className="btn primary" onClick={run}>Shrink {old.length} photo{old.length === 1 ? '' : 's'}</button>}
       </div>
     </div>
   )
