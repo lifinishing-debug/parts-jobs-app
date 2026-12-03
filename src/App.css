@@ -459,7 +459,7 @@ table.grid tfoot td{font-weight:700;border-bottom:0;border-top:2px solid var(--b
 .drvvendor h3{font-size:16px;margin:12px 0 6px;display:flex;align-items:baseline;gap:6px}
 .drvvendor h3 small{font-weight:400;color:var(--muted)}
 .drvvendor h3 em{margin-left:auto;font-style:normal;font-size:13px;color:var(--muted)}
-.lightbox button{position:absolute;top:14px;right:18px;background:transparent;border:0;color:#fff;font-size:34px}
+.lightbox>button{position:absolute;top:14px;right:18px;background:transparent;border:0;color:#fff;font-size:34px}
 .duetag{font-size:11px;font-weight:600;color:#5c5f66;margin-top:1px}
 .readval{height:38px;display:flex;align-items:center;font-weight:600}
 .emailrow{display:grid;grid-template-columns:1.4fr 1fr 52px 34px;gap:6px;align-items:center;margin-bottom:6px}
