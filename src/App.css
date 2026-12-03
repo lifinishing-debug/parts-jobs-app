@@ -683,3 +683,6 @@ table.grid tfoot td{font-weight:700;border-bottom:0;border-top:2px solid var(--b
 .livedot.off i{background:#d93025}
 .drvhead .livedot{font-size:11px}
 .drvhead .notesbtn{height:34px}
+.orderbtns{white-space:nowrap}
+.orderbtns .iconbtn{width:26px;height:26px;font-size:11px}
+.orderbtns .iconbtn:disabled{opacity:.25;cursor:default}

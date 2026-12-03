@@ -431,11 +431,23 @@ function StagesCard() {
   const [newName, setNewName] = useState('')
   const [newColor, setNewColor] = useState('#7048e8')
   const run = async (fn, msg) => { try { await fn(); await reload(); if (msg) toast(msg) } catch (e) { toast('Something went wrong: ' + e.message, 'error') } }
+  // Order = how the stages stack in the Calendar and driver pop-ups (and the legend)
+  const move = (i, d) => {
+    const list = [...stages]
+    const [x] = list.splice(i, 1)
+    list.splice(i + d, 0, x)
+    run(async () => {
+      for (let k = 0; k < list.length; k++) {
+        const want = (k + 1) * 10
+        if (list[k].sort !== want) await api.saveStage(list[k].id, { sort: want })
+      }
+    })
+  }
   const inUse = id => bitems.filter(b => b.stage_id === id && b.loc !== 'cleared').length
   const add = () => {
     const n = newName.trim(); if (!n) return
-    const sort = Math.max(0, ...stages.filter(s => s.key !== 'done').map(s => s.sort || 0)) + 10
-    run(async () => { await api.saveStage(null, { name: n, color: newColor, sort }); setNewName('') }, `Added “${n}”`)
+    const sort = Math.max(0, ...stages.map(s => s.sort || 0)) + 10
+    run(async () => { await api.saveStage(null, { name: n, color: newColor, sort }); setNewName('') }, `Added “${n}” at the bottom; use the arrows to move it`)
   }
   const remove = s => {
     const c = inUse(s.id)
@@ -447,13 +459,17 @@ function StagesCard() {
       <div className="cardhead">Board stages <span className="muted small" style={{ fontWeight: 400, marginLeft: 8 }}>Picked by hand on the Calendar; colors never change on their own</span></div>
       <div style={{ padding: '14px 20px 20px' }}>
         <table className="grid">
-          <thead><tr><th style={{ width: 70 }}>Color</th><th>Name</th><th style={{ width: 130 }}>Looks like</th><th className="num">On board</th><th></th></tr></thead>
+          <thead><tr><th style={{ width: 64 }}>Order</th><th style={{ width: 70 }}>Color</th><th>Name</th><th style={{ width: 130 }}>Looks like</th><th className="num">On board</th><th></th></tr></thead>
           <tbody>
-            {stages.map(s => {
+            {stages.map((s, i) => {
               const L = stageLook(s)
               const fixed = s.key === 'new' || s.key === 'done'
               return (
                 <tr key={s.id}>
+                  <td className="orderbtns">
+                    <button className="iconbtn" title="Move up" aria-label={`Move ${s.name} up`} disabled={i === 0} onClick={() => move(i, -1)}>▲</button>
+                    <button className="iconbtn" title="Move down" aria-label={`Move ${s.name} down`} disabled={i === stages.length - 1} onClick={() => move(i, 1)}>▼</button>
+                  </td>
                   <td><input type="color" aria-label={`Color for ${s.name}`} value={s.color} onChange={e => run(() => api.saveStage(s.id, { color: e.target.value }))} style={{ width: 44, height: 30, padding: 0, border: '1px solid #8d9096', borderRadius: 4 }} /></td>
                   <td><ShortInput value={s.name} placeholder="Stage name" onSave={v => v && run(() => api.saveStage(s.id, { name: v }), 'Stage renamed')} /></td>
                   <td><span style={{ display: 'inline-block', padding: '3px 10px', borderRadius: 4, border: `1px ${L.style} ${L.border}`, background: L.bg, color: L.fg, fontSize: 13 }}>{s.name}</span></td>
