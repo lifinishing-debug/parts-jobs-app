@@ -74,12 +74,10 @@ function CustomerDoc({ doc, job, jobLines, date }) {
   )
 }
 
-/* Job sheet: the whole job on one page for the shop (internal; prices optional) */
-function JobSheet({ job, jobLines, prices, date }) {
+/* Job sheet: the whole job on one page for the shop (no pricing) */
+function JobSheet({ job, jobLines, date }) {
   const { customerById, partById, vendorById, settings, mainPhotoByPart, pos } = useData()
   const cust = customerById[job.customer_id]
-  const ct = jobLines.reduce((s, l) => s + custAmt(l), 0)
-  const vt = jobLines.reduce((s, l) => s + vendAmt(l), 0)
   const d = x => (x ? paperDay(x) : '')
   return (
     <div className="printdoc jobsheet">
@@ -94,8 +92,7 @@ function JobSheet({ job, jobLines, prices, date }) {
         </div>
       </div>
       <table className="pdtable">
-        <thead><tr><th style={{ width: 54 }}></th><th>Part</th><th>Finish</th><th className="num">Qty</th><th>Cust due</th><th>Vendor</th><th>Vendor due</th>
-          {prices && <><th className="num">Cust price</th><th className="num">Amount</th><th className="num">Vendor cost</th><th className="num">Vendor amt</th></>}</tr></thead>
+        <thead><tr><th style={{ width: 54 }}></th><th>Part</th><th>Finish</th><th className="num">Qty</th><th>Cust due</th><th>Vendor</th><th>Vendor due</th></tr></thead>
         <tbody>
           {jobLines.map(l => {
             const p = partById[l.part_id]
@@ -110,18 +107,10 @@ function JobSheet({ job, jobLines, prices, date }) {
                 <td>{d(l.due_date || job.due_date)}</td>
                 <td>{vendorById[l.vid]?.name || '—'}{po ? <div className="pdpartnote">PO {po.po_number}</div> : null}</td>
                 <td>{d(l.vendor_due_date)}</td>
-                {prices && <>
-                  <td className="num">{l.price_type === 'lot' ? `Lot ${money(l.customer_price)}` : unit(l.customer_price)}</td>
-                  <td className="num">{money(custAmt(l))}</td>
-                  <td className="num">{l.cost_type === 'group' ? 'In lot' : l.cost_type === 'lot' ? `Lot ${money(l.vendor_price)}` : unit(l.vendor_price)}</td>
-                  <td className="num">{money(vendAmt(l))}</td>
-                </>}
               </tr>
             )
           })}
         </tbody>
-        {prices && <tfoot><tr><td colSpan="8" className="num">Totals</td><td className="num">{money(ct)}</td><td></td><td className="num">{money(vt)}</td></tr>
-          <tr><td colSpan="8" className="num">Margin</td><td className="num" colSpan="3">{money(ct - vt)}</td></tr></tfoot>}
       </table>
       {job.notes && <div className="pdnote"><b>Job notes:</b> {job.notes}</div>}
     </div>
@@ -132,7 +121,6 @@ export default function PrintPanel({ jobId, sheet, onClose }) {
   const { jobById, lines, reload } = useData()
   const { toast } = useUI()
   const [pick, setPick] = useState(sheet ? { sheet: true, packing: false, cert: false, invoice: false } : { sheet: false, packing: true, cert: true, invoice: true })
-  const [sheetPrices, setSheetPrices] = useState(true)
   const job = jobById[jobId]
   const [date, setDate] = useState(job?.paper_date || today())
   if (!job) return null
@@ -161,7 +149,6 @@ export default function PrintPanel({ jobId, sheet, onClose }) {
         <div className="printtools">
           <b style={{ marginRight: 8 }}>Print job {job.job_number}</b>
           <label className="check"><input type="checkbox" checked={pick.sheet} onChange={e => setPick({ ...pick, sheet: e.target.checked })} /> Job sheet</label>
-          {pick.sheet && <label className="check" style={{ marginLeft: -6 }}>(<input type="checkbox" checked={sheetPrices} onChange={e => setSheetPrices(e.target.checked)} /> with prices)</label>}
           {DOCS.map(d => (
             <label key={d.key} className="check"><input type="checkbox" checked={pick[d.key]} onChange={e => setPick({ ...pick, [d.key]: e.target.checked })} /> {d.title}</label>
           ))}
@@ -171,7 +158,7 @@ export default function PrintPanel({ jobId, sheet, onClose }) {
           <button className="btn primary" disabled={!any} onClick={print}><Icon name="print" size={16} /> Print</button>
           <button className="btn secondary" onClick={onClose}>Close</button>
         </div>
-        {pick.sheet && <JobSheet job={job} jobLines={jobLines} prices={sheetPrices} date={date} />}
+        {pick.sheet && <JobSheet job={job} jobLines={jobLines} date={date} />}
         {chosen.map(d => <CustomerDoc key={d.key} doc={d} job={job} jobLines={jobLines} date={date} />)}
       </div>
     </div>

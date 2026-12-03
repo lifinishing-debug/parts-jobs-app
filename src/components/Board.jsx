@@ -52,7 +52,9 @@ export default function Board() {
   const pool = active.filter(x => x.loc === 'pool' || (x.loc === 'vendor' && !x.vendor_id) || (x.loc === 'day' && !x.day))
   const inVendor = v => active.filter(x => x.loc === 'vendor' && x.vendor_id === v)
   const onDay = d => active.filter(x => x.loc === 'day' && x.day === d)
-  const baseEntries = d => entries.filter(e => e.day === d && occursOn(e, d))
+  const isAllDay = e => (e.slot ?? 0) < 0
+  const baseEntries = d => entries.filter(e => e.day === d && !isAllDay(e) && occursOn(e, d))
+  const allDayOn = d => entries.filter(e => isAllDay(e) && occursOn(e, d))
   const slotCount = d => {
     const used = [...onDay(d), ...entries.filter(e => e.day === d)].reduce((m, x) => Math.max(m, (x.slot ?? 0) + 1), 0)
     return Math.max(daySlots[d] ?? (isWeekend(d) ? 6 : 12), used)
@@ -97,8 +99,18 @@ export default function Board() {
     const d = drag.current
     drag.current = null
     if (!d) return
+    if (target.allday) {
+      if (d.kind !== 'entry') return toast('Parts go in a slot; the all-day row is for stops and personal items')
+      setEntries(xs => xs.map(x => (x.id === d.id ? { ...x, day: target.allday, slot: -1 } : x)))
+      return api.boardEntry(d.id, { day: target.allday, slot: -1 }).then(reload, fail)
+    }
     if (target.day) return placeAt(d.kind, d.id, target.day, target.slot, target.insert)
     if (d.kind !== 'item') return
+    if (target.delivered) {
+      const done = stageByKey.done
+      if (!done) return toast('There is no Delivered stage in Settings', 'error')
+      return moveItem(d.id, { stage_id: done.id })
+    }
     if (target.pool) return moveItem(d.id, { loc: 'pool', vendor_id: null, day: null, slot: null })
     if (target.vendor) return moveItem(d.id, { loc: 'vendor', vendor_id: target.vendor, day: null, slot: null })
   }
@@ -109,6 +121,8 @@ export default function Board() {
   const openEditor = (ev, info) => { setMenu(null); setEditor({ ...info, rect: ev.currentTarget.getBoundingClientRect() }) }
 
   const createEntry = async (fields, day, slot, insert) => {
+    if (fields.all_day) { const { all_day, ...rest } = fields; return api.boardEntry(null, { ...rest, day, slot: -1 }) } // eslint-disable-line no-unused-vars
+    delete fields.all_day
     const moves = makeRoom(day, slot, insert)
     await applyMoves(day, moves, slot)
     await api.boardEntry(null, { ...fields, day, slot })
@@ -125,16 +139,27 @@ export default function Board() {
       }
       if (entry.repeat && occ && !how) { setScope({ action: 'save', fields, ed }); return }
       setEditor(null); setScope(null)
+      // All day: slot -1 (row above the slots). Leaving all day: first free slot that day.
+      const wasAll = isAllDay(entry)
+      if (fields.all_day && !wasAll) fields.slot = -1
+      if (!fields.all_day && wasAll) {
+        const used = new Set([...onDay(fields.day).map(x => x.slot), ...entries.filter(x => x.day === fields.day && !isAllDay(x)).map(x => x.slot)])
+        let k = 0
+        while (used.has(k)) k++
+        fields.slot = k
+      }
+      const allDayFlag = fields.all_day
+      delete fields.all_day
       const moved = fields.day !== (occ || entry.day)
       if (!entry.repeat || how === 'all' || (how === 'following' && occ === entry.day)) {
         const keep = how === 'all' && !moved ? { ...fields, day: entry.day } : fields
         await api.boardEntry(entry.id, keep)
       } else if (how === 'this') {
         await api.boardEntry(entry.id, { skip_dates: [...(entry.skip_dates || []), occ] })
-        await createEntry({ ...fields, repeat: '', repeat_end: null, skip_dates: [] }, fields.day, ed.slot ?? entry.slot)
+        await createEntry({ ...fields, all_day: allDayFlag, repeat: '', repeat_end: null, skip_dates: [] }, fields.day, ed.slot ?? entry.slot)
       } else {                                         // this and following
         await api.boardEntry(entry.id, { repeat_end: addDays(occ, -1) })
-        await createEntry({ ...fields, skip_dates: [] }, fields.day, ed.slot ?? entry.slot)
+        await createEntry({ ...fields, all_day: allDayFlag, skip_dates: [] }, fields.day, ed.slot ?? entry.slot)
       }
       toast('Saved')
       reload()
@@ -164,7 +189,7 @@ export default function Board() {
     while (used.has(slot)) slot++
     try {
       const { id, created_at, ...rest } = entry // eslint-disable-line no-unused-vars
-      await createEntry({ ...rest, repeat: '', repeat_end: null, skip_dates: [] }, day, slot)
+      await createEntry({ ...rest, all_day: isAllDay(entry), repeat: '', repeat_end: null, skip_dates: [] }, day, slot)
       toast('Duplicated')
       reload()
     } catch (e) { fail(e) }
@@ -204,6 +229,8 @@ export default function Board() {
     )
   }
   const menuItem = menu && rich.find(x => x.id === menu.id)
+  // The all-day row is the same height on every day so the slots line up across the week
+  const allDayH = Math.max(1, ...days.map(d => allDayOn(d).length)) * 22 + 4
 
   // Vendors split into a column on each side of the week
   const half = Math.ceil(vendors.length / 2)
@@ -239,7 +266,9 @@ export default function Board() {
         <HelpButton title="Calendar help">
           <p>• New job lines land in <b>Unassigned</b>. Drag them to a vendor or a day.</p>
           <p>• Drag anything anywhere. Dropping on a filled slot, or on the thin line between two, slides the others down. Empty slots stay as spacing.</p>
-          <p>• Click an empty slot (or the + between two) to add a <b>vendor stop</b>, a <b>custom stop</b> or a <b>personal</b> item. Pick a color, a repeat, and notes. Click any stop or personal item to edit, recolor, duplicate or delete it.</p>
+          <p>• Click an empty slot (or the + between two) to add a <b>vendor stop</b>, a <b>custom</b> item or a <b>personal</b> item. Pick a color, a repeat, and notes. Click any stop or personal item to edit, recolor, duplicate or delete it.</p>
+          <p>• Tick <b>All day</b> (or click the small + under the date) to put a stop or personal item at the top of the day, above the slots. Drag items in or out of that row.</p>
+          <p>• Drag a part onto <b>Delivered</b> to mark it delivered.</p>
           <p>• The driver sees stops and parts in slot order, in your colors. He never sees Unassigned, personal items or maintenance reminders.</p>
           <p>• Click a part to set its stage, mark it HOT, or jump to <b>Edit line</b>, the job or the part. Part colors only change this way.</p>
           <p>• Grey wrench items are maintenance reminders from the Maintenance page.</p>
@@ -264,7 +293,7 @@ export default function Board() {
             onDay(day).forEach(it => { if (it.slot != null && it.slot < n) grid[it.slot] = { kind: 'item', it } })
             baseEntries(day).forEach(e => { if (e.slot < n) grid[e.slot] = { kind: 'entry', e } })
             const extras = [
-              ...entries.filter(e => e.day !== day && e.repeat && occursOn(e, day)).map(e => ({ kind: 'entry', e, repeatOf: true, want: e.slot })),
+              ...entries.filter(e => e.day !== day && e.repeat && !isAllDay(e) && occursOn(e, day)).map(e => ({ kind: 'entry', e, repeatOf: true, want: e.slot })),
               ...maintOn(day).map(m => ({ kind: 'maint', m, want: 0 })),
             ]
             extras.forEach(x => {
@@ -279,6 +308,22 @@ export default function Board() {
                 <div className="gdayhead">
                   <span className="gdow">{dow(day)}</span>
                   <span className="gdate">{d.getDate()}</span>
+                </div>
+                <div className="gallday" style={{ minHeight: allDayH }} onDragOver={allow} onDrop={onDrop({ allday: day })}>
+                  {allDayOn(day).map(e => {
+                    const C = entryLook(e)
+                    const v = vendorById[e.vendor_id]
+                    return (
+                      <button key={e.id} className={'gentry' + (editor?.entry?.id === e.id && editor?.occ === day ? ' on' : '')} draggable={e.day === day} onDragStart={startDrag('entry', e.id)}
+                        onClick={ev => openEditor(ev, { entry: e, occ: day, slot: -1 })}
+                        style={{ background: C.bg, color: C.fg, borderColor: C.border }}
+                        title={'All day · ' + (e.kind === 'personal' ? 'Personal (office only)' : 'Driver stop') + (e.notes ? `\n${e.notes}` : '')}>
+                        <span className="gtext">{e.label || (v ? vendorShort(v) : 'Stop')}</span>
+                        {e.repeat && <span className="grep" aria-label="Repeats">↻</span>}
+                      </button>
+                    )
+                  })}
+                  <button className="galladd" onClick={ev => openEditor(ev, { day, slot: -1, allDay: true })} aria-label={`Add an all-day item on ${longDay(day)}`}>+</button>
                 </div>
                 <div className="gslots">
                   {grid.map((cell, i) => (
@@ -324,7 +369,7 @@ export default function Board() {
         {side && (
           <aside className="gside">
             {rightVendors.map(vendorBox)}
-            <section className="gvendor gdone">
+            <section className="gvendor gdone" onDragOver={allow} onDrop={onDrop({ delivered: true })} title="Drop a part here to mark it Delivered">
               <div className="gvendorhead"><b>Delivered</b><em>{delivered.length || ''}</em>{delivered.length > 0 && <button className="btn ghost small" onClick={() => clearItems(delivered)}>Clear all</button>}</div>
               {delivered.map(it => (
                 <div key={it.id} className="bdone">
@@ -333,7 +378,7 @@ export default function Board() {
                   <button className="btn ghost small" onClick={() => clearItems([it])}>Clear</button>
                 </div>
               ))}
-              {!delivered.length && <span className="gdrop">Nothing delivered</span>}
+              {!delivered.length && <span className="gdrop">Drop parts here when delivered</span>}
             </section>
           </aside>
         )}
@@ -430,7 +475,7 @@ function PartPopup({ it, data, poNum, customer, onStage, onHot, onEditLine, onJo
   )
 }
 
-const TYPES = [['vendor', 'Vendor stop'], ['custom', 'Custom stop'], ['personal', 'Personal']]
+const TYPES = [['vendor', 'Vendor stop'], ['custom', 'Custom'], ['personal', 'Personal']]
 
 function EntryEditor({ ed, vendors, onSave, onDelete, onDuplicate, onClose }) {
   const e = ed.entry
@@ -444,6 +489,7 @@ function EntryEditor({ ed, vendors, onSave, onDelete, onDuplicate, onClose }) {
   const [unit, setUnit] = useState(e?.repeat_unit || 'week')
   const [ends, setEnds] = useState(e?.repeat_end || '')
   const [color, setColor] = useState(e?.color || '')
+  const [allDay, setAllDay] = useState(e ? (e.slot ?? 0) < 0 : !!ed.allDay)
   const [notes, setNotes] = useState(e?.notes || '')
   const [err, setErr] = useState('')
   const titleRef = useRef(null)
@@ -463,6 +509,7 @@ function EntryEditor({ ed, vendors, onSave, onDelete, onDuplicate, onClose }) {
       repeat_unit: repeat === 'custom' ? unit : null,
       repeat_end: repeat ? ends || null : null,
       color: color || null, notes: notes.trim() || null,
+      all_day: allDay,
     })
   }
   return (
@@ -488,6 +535,7 @@ function EntryEditor({ ed, vendors, onSave, onDelete, onDuplicate, onClose }) {
       <div className="grow"><span className="gi"><Icon name="calendar" size={17} /></span>
         <input type="date" value={day} onChange={ev => ev.target.value && setDay(ev.target.value)} aria-label="Day" />
         <span className="muted small">{longDay(day)}</span>
+        <label className="gallcheck"><input type="checkbox" checked={allDay} onChange={ev => setAllDay(ev.target.checked)} /> All day</label>
       </div>
       <div className="grow"><span className="gi"><Icon name="repeat" size={17} /></span>
         <select value={repeat} onChange={ev => setRepeat(ev.target.value)} aria-label="Repeat">
@@ -521,7 +569,7 @@ function EntryEditor({ ed, vendors, onSave, onDelete, onDuplicate, onClose }) {
       </div>
       {err && <div className="gerr">{err}</div>}
       <div className="geditfoot">
-        <span className="muted small">{e ? '' : ed.insert ? 'Goes between two slots' : `Slot ${ed.slot + 1}`}</span>
+        <span className="muted small">{allDay ? 'Top of the day, above the slots' : e ? '' : ed.insert ? 'Goes between two slots' : `Slot ${(ed.slot < 0 ? 0 : ed.slot) + 1}`}</span>
         <div className="spacer" />
         <button className="btn secondary small" onClick={onClose}>Cancel</button>
         <button className="btn primary small" onClick={save}>Save</button>

@@ -620,3 +620,12 @@ table.grid tfoot td{font-weight:700;border-bottom:0;border-top:2px solid var(--b
 .gdone .bdone{flex-wrap:wrap;gap:0 4px}
 .gdone .bdone span{flex-basis:100%}
 @media (max-width:1250px){.gnav{margin-left:0}.gnav .dpickbtn{font-size:16px}.ghead{gap:6px}.ghead h1{font-size:20px}}
+
+/* all-day row above the slots */
+.gallday{display:flex;flex-direction:column;gap:2px;padding:2px 3px;border-bottom:1px solid #dadce0;min-height:20px;position:relative;flex:none}
+.gallday .gentry{height:20px;line-height:18px}
+.galladd{position:absolute;right:3px;bottom:2px;width:16px;height:16px;border-radius:50%;border:1px solid #1a73e8;background:#fff;color:#1a73e8;font-size:12px;line-height:12px;padding:0;cursor:pointer;opacity:0}
+.gallday:hover .galladd{opacity:1}
+.gallday:has(.gentry) .galladd{position:static;align-self:flex-end}
+.gallcheck{display:inline-flex;align-items:center;gap:5px;margin-left:auto;font-size:13px;white-space:nowrap}
+.gdone{border-style:dashed}

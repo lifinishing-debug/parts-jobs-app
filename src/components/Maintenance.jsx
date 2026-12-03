@@ -23,7 +23,7 @@ export default function MaintenancePage() {
       <div className="pagehead">
         <h1>Maintenance</h1><div className="spacer" />
         <HelpButton title="Maintenance help">
-          <p>• Log any upkeep: machines, tanks, trucks, the building. Add the date, what it was for, what was done, the cost and who did it.</p>
+          <p>• Log any upkeep: machines, tanks, trucks, the building. Add the date, the item, what was done, the cost and who did it.</p>
           <p>• Set a <b>next due</b> date and a grey reminder shows on the Calendar that day (office only; the driver never sees it). Click the reminder to open the entry.</p>
           <p>• When the next one is done, click <b>Done</b> in Coming up. It starts a new log entry for the same item and clears the reminder.</p>
           <p>• Costs here are just a record; they don’t change the Profit page.</p>
@@ -106,7 +106,7 @@ export function MaintenanceForm({ id, from, level, onClose }) {
   const items = [...new Set(maint.map(m => m.item))].sort()
 
   const save = async () => {
-    if (!f.item.trim()) return setErr('Enter what it was for')
+    if (!f.item.trim()) return setErr('Enter the item')
     setSaving(true)
     try {
       const row = { ...f, cost: f.cost === '' ? null : Number(f.cost), next_due: f.next_due || null }
@@ -132,7 +132,7 @@ export function MaintenanceForm({ id, from, level, onClose }) {
       </>}>
       <div className="formgrid">
         <Field label="Date done"><input type="date" value={f.done_on} onChange={set('done_on')} /></Field>
-        <Field label="What it was for"><input list="maintitems" value={f.item} onChange={set('item')} placeholder="Anodize line rectifier, Truck, Building…" autoFocus={!id} /></Field>
+        <Field label="Item"><input list="maintitems" value={f.item} onChange={set('item')} placeholder="Anodize line rectifier, Truck, Building…" autoFocus={!id} /></Field>
         <datalist id="maintitems">{items.map(i => <option key={i} value={i} />)}</datalist>
         <Field label="Work done" full><input value={f.work_done} onChange={set('work_done')} placeholder="Changed filters, oil change…" /></Field>
         <Field label="Cost"><input type="number" min="0" step="0.01" inputMode="decimal" value={f.cost} onChange={set('cost')} placeholder="0.00" /></Field>

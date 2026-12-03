@@ -94,7 +94,7 @@ export default function Driver() {
             ? (
               <div key={'s' + r.e.id + i} className="drvnumwrap"><span className="drvnum">{i + 1}</span>
                 <div className="drvrow" style={{ background: entryLook(r.e).bg, color: entryLook(r.e).fg, borderColor: entryLook(r.e).border }}>
-                  <div className="drvtext"><b>{r.e.label || vendorById[r.e.vendor_id]?.name || 'Stop'}</b><small>Stop{r.e.notes ? ` · ${r.e.notes}` : ''}</small></div>
+                  <div className="drvtext"><b>{r.e.label || vendorById[r.e.vendor_id]?.name || 'Stop'}</b><small>{(r.e.slot ?? 0) < 0 ? 'All day · ' : ''}Stop{r.e.notes ? ` · ${r.e.notes}` : ''}</small></div>
                 </div>
               </div>
             )

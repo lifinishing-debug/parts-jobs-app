@@ -33,7 +33,7 @@ export default function JobsPage({ selectedId, setSelectedId, filter, setFilter 
           <p>• Amount is the customer total for the line; Vendor Amt is what the vendor charges for it.</p>
           <p>• Each line has a <b>Cust</b> due date and a <b>Vend</b> due date. Click either one to pick a date. The vendor due date prints on the vendor PO.</p>
           <p>• Blue numbers are the customer’s price and amount, red numbers are what the vendor charges, green is your margin.</p>
-          <p>• <b>Job sheet</b> prints the whole job for the shop (photos, due dates, vendors, and prices if you want them).</p>
+          <p>• <b>Job sheet</b> prints the whole job for the shop: photos, due dates, vendors and PO numbers, no prices.</p>
           <p>• Print lets you choose the date on the invoice, packing list and cert. Printing the invoice marks the job invoiced.</p>
           <p>• New lines also show up in Unassigned on the Calendar.</p>
         </HelpButton>
