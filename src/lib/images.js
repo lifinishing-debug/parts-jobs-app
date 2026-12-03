@@ -8,13 +8,14 @@ const isHeic = f => /heic|heif/i.test(f.type) || /\.(heic|heif)$/i.test(f.name |
 
 let heicLib = null
 function loadHeic() {
-  // Only downloaded the first time someone uploads a HEIC file on a browser that can't open it
+  // heic-to (kept up to date with libheif, so it reads photos from current iPhones).
+  // Only downloaded the first time someone uploads a HEIC file on a browser that can't open it.
   if (!heicLib) {
     heicLib = new Promise((resolve, reject) => {
       const s = document.createElement('script')
-      s.src = 'https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js'
-      s.onload = () => resolve(window.heic2any)
-      s.onerror = () => { heicLib = null; reject(new Error('Could not load the HEIC converter')) }
+      s.src = 'https://cdn.jsdelivr.net/npm/heic-to@1.6.7/dist/iife/heic-to.js'
+      s.onload = () => (window.HeicTo ? resolve(window.HeicTo) : reject(new Error('HEIC converter did not load')))
+      s.onerror = () => { heicLib = null; reject(new Error('Could not download the HEIC converter. Check the internet connection and try again.')) }
       document.head.appendChild(s)
     })
   }
@@ -55,10 +56,14 @@ export async function shrinkPhoto(file) {
   try {
     img = await decode(src)
   } catch (e) {
-    if (!isHeic(file)) throw e
-    const heic2any = await loadHeic()
-    src = await heic2any({ blob: file, toType: 'image/jpeg', quality: 0.9 })
-    if (Array.isArray(src)) src = src[0]
+    // Chrome, Edge and Firefox can't open iPhone HEIC photos; Safari can. Convert, then carry on.
+    if (!isHeic(file)) throw new Error(`“${file.name}” isn’t a picture this browser can open`)
+    const HeicTo = await loadHeic()
+    try {
+      src = await HeicTo({ blob: file, type: 'image/jpeg', quality: 0.9 })
+    } catch (err) {
+      throw new Error(`Could not convert the iPhone photo “${file.name}” (${err?.message || err})`)
+    }
     img = await decode(src)
   }
   const [main, thumb] = await Promise.all([encode(img, MAIN), encode(img, THUMB)])
