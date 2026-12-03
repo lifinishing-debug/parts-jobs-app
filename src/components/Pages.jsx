@@ -79,7 +79,7 @@ export function Dashboard() {
 }
 
 /* ---------------- Parts ---------------- */
-const Range = ({ r }) => (r ? <><td className="num">{unit(r.last)}</td><td className="num lowhigh">{unit(r.low)}</td><td className="num lowhigh">{unit(r.high)}</td></> : <><td className="num">—</td><td className="num lowhigh">—</td><td className="num lowhigh">—</td></>)
+const Range = ({ r, c = '' }) => (r ? <><td className={'num ' + c}>{unit(r.last)}</td><td className={'num lowhigh ' + c}>{unit(r.low)}</td><td className={'num lowhigh ' + c}>{unit(r.high)}</td></> : <><td className="num">—</td><td className="num lowhigh">—</td><td className="num lowhigh">—</td></>)
 
 export function PartsPage() {
   const data = useData()
@@ -115,8 +115,8 @@ export function PartsPage() {
                 <tr key={p.id} className="click" onClick={() => openPanel({ type: 'part', id: p.id })}>
                   <td><span className="partcell"><Thumb photo={mainPhotoByPart[p.id]} size={34} /><span className="link">{p.part_number}</span></span></td>
                   <td>{customerById[p.customer_id]?.name || '—'}</td><td>{p.finish || '—'}</td><td>{vendorById[p.usual_partner_id]?.name || '—'}</td>
-                  <Range r={s.price} />
-                  <Range r={s.cost1} />
+                  <Range r={s.price} c="cc" />
+                  <Range r={s.cost1} c="vc" />
                   <td className="num">{s.jobs}</td>
                   <td>{h[0] ? dateFmt(h[0].job.created_at) : '—'}</td>
                 </tr>
@@ -151,8 +151,8 @@ export function CustomersPage() {
                 return (
                   <tr key={c.id} className="click" onClick={() => openPanel({ type: 'customer', id: c.id })}>
                     <td className="link">{c.name}</td><td>{c.contact_name || '—'}</td><td>{c.phone || '—'}</td><td className="num">{op.length}</td>
-                    <td className="num">{money(op.reduce((s, j) => s + (j.customer_total || 0), 0))}</td>
-                    <td className="num">{money(mine.filter(j => j.status === 'invoiced').reduce((s, j) => s + (j.customer_total || 0), 0))}</td>
+                    <td className="num cc">{money(op.reduce((s, j) => s + (j.customer_total || 0), 0))}</td>
+                    <td className="num cc">{money(mine.filter(j => j.status === 'invoiced').reduce((s, j) => s + (j.customer_total || 0), 0))}</td>
                     <td className="num">{parts.filter(p => p.customer_id === c.id).length}</td>
                     <td>{mine[0] ? dateFmt(mine[0].created_at) : '—'}</td>
                   </tr>
@@ -252,9 +252,9 @@ export function ProfitPage() {
         </select>
       </div>
       <div className="kpis">
-        <div className="card"><Stat k="Cust Total" v={money0(rev)} s={`${scoped.length} jobs`} /></div>
-        <div className="card"><Stat k="Vendor Total" v={money0(cost)} /></div>
-        <div className="card"><Stat k="Profit" v={money0(rev - cost)} color={rev - cost >= 0 ? 'var(--green-d)' : 'var(--red)'} /></div>
+        <div className="card"><Stat k="Cust Total" color="var(--cust)" v={money0(rev)} s={`${scoped.length} jobs`} /></div>
+        <div className="card"><Stat k="Vendor Total" color="var(--vend)" v={money0(cost)} /></div>
+        <div className="card"><Stat k="Profit" v={money0(rev - cost)} color="var(--marg)" /></div>
         <div className="card"><Stat k="Margin" v={pct(rev - cost, rev) + '%'} /></div>
       </div>
       <div className="card">
@@ -271,15 +271,15 @@ export function ProfitPage() {
                 const p = x.rev - x.cost
                 return (
                   <tr key={x.key} className={'click' + (openKey === x.key ? ' selrow' : '')} onClick={() => setOpenKey(openKey === x.key ? null : x.key)}>
-                    <td className="link">{x.label}</td><td className="num">{x.jobIds.size}</td><td className="num">{money(x.rev)}</td><td className="num">{money(x.cost)}</td>
-                    <td className="num" style={{ color: p < 0 ? 'var(--red)' : 'var(--green-d)', fontWeight: 600 }}>{money(p)}</td><td className="num">{pct(p, x.rev)}%</td>
+                    <td className="link">{x.label}</td><td className="num">{x.jobIds.size}</td><td className="num cc">{money(x.rev)}</td><td className="num vc">{money(x.cost)}</td>
+                    <td className="num mc" style={{ fontWeight: 600 }}>{money(p)}</td><td className="num">{pct(p, x.rev)}%</td>
                     <td><div className="minibar"><div style={{ width: (x.rev / maxRev) * 100 + '%' }}><div style={{ width: Math.max(0, pct(p, x.rev)) + '%' }} /></div></div></td>
                   </tr>
                 )
               })}
               {!groups.length && <tr><td colSpan="7"><Empty>No jobs in this period.</Empty></td></tr>}
             </tbody>
-            {groups.length > 1 && <tfoot><tr><td>Total</td><td className="num">{scoped.length}</td><td className="num">{money(rev)}</td><td className="num">{money(cost)}</td><td className="num">{money(rev - cost)}</td><td className="num">{pct(rev - cost, rev)}%</td><td></td></tr></tfoot>}
+            {groups.length > 1 && <tfoot><tr><td>Total</td><td className="num">{scoped.length}</td><td className="num cc">{money(rev)}</td><td className="num vc">{money(cost)}</td><td className="num mc">{money(rev - cost)}</td><td className="num">{pct(rev - cost, rev)}%</td><td></td></tr></tfoot>}
           </table>
         </div>
       </div>

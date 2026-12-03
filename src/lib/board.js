@@ -50,3 +50,24 @@ export function partLabel(line, data, { withJob = true, withPo = false } = {}) {
 }
 
 export const vendorShort = v => (v ? v.short_name || v.name : '')
+
+// Google Calendar colors for stops and personal items
+export const GCOLORS = [
+  ['#d50000', 'Tomato'], ['#e67c73', 'Flamingo'], ['#f4511e', 'Tangerine'], ['#f6bf26', 'Banana'],
+  ['#33b679', 'Sage'], ['#0b8043', 'Basil'], ['#039be5', 'Peacock'], ['#3f51b5', 'Blueberry'],
+  ['#7986cb', 'Lavender'], ['#8e24aa', 'Grape'], ['#616161', 'Graphite'],
+]
+export const MAINT = { bg: '#e8eaed', fg: '#3c4043', border: '#9aa0a6' }
+
+// Colors for a stop or personal item: its own color, or the default for its kind
+export function entryLook(e) {
+  if (e?.color) {
+    const light = lum(e.color) > 0.62
+    return { bg: e.color, fg: light ? '#202124' : '#fff', border: e.color }
+  }
+  return e?.kind === 'personal' ? PERSONAL : STOP
+}
+
+// Due dates: the customer's (Calendar cards always show this one) and the vendor's
+export const custDueOf = (line, job) => line?.due_date || job?.due_date || null
+export const vendDueOf = line => line?.vendor_due_date || null

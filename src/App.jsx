@@ -10,17 +10,19 @@ import { CustomerPanel, CustomerForm, VendorPanel, VendorForm } from './componen
 import PrintPanel, { VendorPoPanel } from './components/PrintDocs'
 import Board from './components/Board'
 import Driver from './components/Driver'
+import MaintenancePage, { MaintenanceForm } from './components/Maintenance'
 import './App.css'
 
 const NAV = [
   ['calendar', 'Calendar'], ['jobs', 'Jobs'], ['customers', 'Customers'],
-  ['vendors', 'Vendors'], ['parts', 'Parts'], ['profit', 'Profit'],
+  ['vendors', 'Vendors'], ['parts', 'Parts'], ['profit', 'Profit'], ['maintenance', 'Maintenance'],
 ]
 
 const PANELS = {
   'job-form': JobForm,
   'add-lines': AddLinesPanel,
   'edit-line': EditLinePanel,
+  'maintenance-form': MaintenanceForm,
   part: PartPanel,
   'part-form': PartForm,
   customer: CustomerPanel,
@@ -45,6 +47,12 @@ function Shell() {
   const [toastMsg, setToastMsg] = useState(null)
   const [newMenu, setNewMenu] = useState(false)
   const [navOpen, setNavOpen] = useState(false)
+  // Left menu can be hidden on a big screen for more room; remembered on this computer
+  const [navHidden, setNavHidden] = useState(() => { try { return localStorage.getItem('navHidden') === '1' } catch { return false } })
+  const toggleNav = () => {
+    if (window.matchMedia('(max-width:1100px)').matches) { setNavOpen(true); return }
+    setNavHidden(h => { try { localStorage.setItem('navHidden', h ? '0' : '1') } catch { /* private mode */ } return !h })
+  }
   const toastTimer = useRef(null)
 
   const toast = useCallback((text, kind = 'ok') => {
@@ -67,7 +75,7 @@ function Shell() {
 
   return (
     <UIContext.Provider value={ui}>
-      <div className={'app' + (navOpen ? ' navopen' : '')}>
+      <div className={'app' + (navOpen ? ' navopen' : '') + (navHidden ? ' navhidden' : '')}>
         <aside className="nav">
           <div className="brand">
             <div className="logo">LIF</div>
@@ -94,7 +102,7 @@ function Shell() {
         <div className="navscrim" onClick={() => setNavOpen(false)} />
 
         <header className="top">
-          <button className="iconbtn menubtn" onClick={() => setNavOpen(true)} aria-label="Menu"><Icon name="menu" /></button>
+          <button className="iconbtn menubtn" onClick={toggleNav} aria-label={navHidden ? 'Show menu' : 'Hide menu'} title={navHidden ? 'Show menu' : 'Hide menu'}><Icon name="menu" /></button>
           <span className="company">Long Island Finishing</span>
           <GlobalSearch />
         </header>
@@ -115,6 +123,7 @@ function Shell() {
               {page === 'vendors' && <VendorsPage />}
               {page === 'parts' && <PartsPage />}
               {page === 'profit' && <ProfitPage />}
+              {page === 'maintenance' && <MaintenancePage />}
               {page === 'settings' && <SettingsPage />}
             </>
           )}
@@ -122,7 +131,7 @@ function Shell() {
       </div>
 
       {data.loaded && panels.map((p, i) => {
-        if (p.type === 'print') return <PrintPanel key={p.uid} jobId={p.jobId} onClose={closeTop} />
+        if (p.type === 'print') return <PrintPanel key={p.uid} jobId={p.jobId} sheet={p.sheet} onClose={closeTop} />
         if (p.type === 'vendor-po') return <VendorPoPanel key={p.uid} jobId={p.jobId} vendorId={p.vendorId} poId={p.poId} onClose={closeTop} />
         const C = PANELS[p.type]
         if (!C) return null

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { api, useData } from '../lib/data'
 import { money, nextJobNumber, num } from '../lib/format'
 import { Drawer, Field, FinishInput, Icon, PriceInput, Thumb, useUI } from './ui'
+import { DueButton } from './DatePicker'
 import { finishesFrom } from '../lib/history'
 import { custAmt, vendAmt } from '../lib/calc'
 import LineEditor, { blankLine, toRow } from './LineEditor'
@@ -135,6 +136,7 @@ export function EditLinePanel({ lineId, level, onClose }) {
         price_type: f.price_type,
         cost_type: f.cost_type,
         due_date: f.due_date || null,
+        vendor_due_date: f.vendor_due_date || null,
       })
       await reload()
       toast('Line saved, totals updated')
@@ -153,8 +155,9 @@ export function EditLinePanel({ lineId, level, onClose }) {
       </>}>
       <div className="formgrid">
         <Field label="Qty (pieces)"><input type="number" min="1" inputMode="numeric" value={f.quantity} onChange={set('quantity')} autoFocus /></Field>
-        <Field label="Due date"><input type="date" value={f.due_date || ''} onChange={e => set('due_date')(e.target.value)} /></Field>
         <Field label="Rush"><label className={'hotcheck' + (f.hot ? ' on' : '')}><input type="checkbox" checked={!!f.hot} onChange={e => set('hot')(e.target.checked)} /> <Icon name="flame" size={14} /> HOT</label></Field>
+        <Field label="Customer due"><DueButton className="field" value={f.due_date || null} onChange={v => set('due_date')(v)} label="" empty="Pick a date" /></Field>
+        <Field label="Vendor due" hint="Prints on the vendor PO"><DueButton className="field" value={f.vendor_due_date || null} onChange={v => set('vendor_due_date')(v)} label="" empty="Pick a date" /></Field>
         <Field label="Finish" full><FinishInput value={f.finish} options={finishesFrom(data)} onChange={set('finish')} /></Field>
         <Field label="Cust Price" full hint={f.price_type === 'lot' ? `Lot total for ${preview.quantity.toLocaleString()} pcs` : null}>
           <PriceInput type={f.price_type} onType={set('price_type')} value={f.customer_price} onValue={set('customer_price')} />
@@ -167,9 +170,9 @@ export function EditLinePanel({ lineId, level, onClose }) {
         </Field>
       </div>
       <div className="linepreview">
-        <span>Cust <b>{money(custAmt(preview))}</b></span>
-        <span>Vendor <b>{money(vendAmt(preview))}</b>{grouped ? ' (lot share)' : ''}</span>
-        <span>Margin <b>{money(custAmt(preview) - vendAmt(preview))}</b></span>
+        <span>Cust <b className="cc">{money(custAmt(preview))}</b></span>
+        <span>Vendor <b className="vc">{money(vendAmt(preview))}</b>{grouped ? ' (lot share)' : ''}</span>
+        <span>Margin <b className="mc">{money(custAmt(preview) - vendAmt(preview))}</b></span>
       </div>
     </Drawer>
   )

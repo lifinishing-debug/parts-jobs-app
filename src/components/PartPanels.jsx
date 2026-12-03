@@ -6,9 +6,9 @@ import { dateFmt, money, money0, pct, unit } from '../lib/format'
 import { Drawer, Empty, Field, FinishInput, HotTag, Icon, Pill, Stat, Thumb, useUI } from './ui'
 import Photos from './Photos'
 
-const priceCell = l => (l.price_type === 'lot' ? `Lot ${money(l.customer_price)}` : unit(l.customer_price))
+const priceCell = l => (l.price_type === 'lot' ? <>Lot <span className="cc">{money(l.customer_price)}</span></> : <span className="cc">{unit(l.customer_price)}</span>)
 const costCell = l =>
-  l.cost_type === 'group' ? `Lot share ${money(l.share)}` : l.cost_type === 'lot' ? `Lot ${money(l.vendor_price)}` : unit(l.vendor_price)
+  l.cost_type === 'group' ? <>Lot share <span className="vc">{money(l.share)}</span></> : l.cost_type === 'lot' ? <>Lot <span className="vc">{money(l.vendor_price)}</span></> : <span className="vc">{unit(l.vendor_price)}</span>
 const has = v => v !== null && v !== undefined && v !== ''
 
 /* Everything about one part: its prices, notes and photos, and full job history (past and current) */
@@ -48,9 +48,9 @@ export function PartPanel({ id, level, onClose }) {
         <button className="btn primary" onClick={() => openPanel({ type: 'job-form', presetCustomer: part.customer_id })}>New job</button>
       </>}>
       <div className="stats four flush">
-        <Stat k="Cust Price" v={has(part.customer_price) ? unit(part.customer_price) : '—'} s={s.price ? `Range ${unit(s.price.low)} – ${unit(s.price.high)}` : 'Not run yet'} />
-        <Stat k="Vendor Cost" v={has(part.vendor_price) ? unit(part.vendor_price) : '—'} s={s.cost1 ? `Range ${unit(s.cost1.low)} – ${unit(s.cost1.high)}` : ''} />
-        <Stat k="Margin each" v={m != null ? unit(m) : '—'} color={m == null || m >= 0 ? 'var(--green-d)' : 'var(--red)'} s={m != null ? pct(m, part.customer_price) + '%' : ''} />
+        <Stat k="Cust Price" color="var(--cust)" v={has(part.customer_price) ? unit(part.customer_price) : '—'} s={s.price ? `Range ${unit(s.price.low)} – ${unit(s.price.high)}` : 'Not run yet'} />
+        <Stat k="Vendor Cost" color="var(--vend)" v={has(part.vendor_price) ? unit(part.vendor_price) : '—'} s={s.cost1 ? `Range ${unit(s.cost1.low)} – ${unit(s.cost1.high)}` : ''} />
+        <Stat k="Margin each" v={m != null ? unit(m) : '—'} color="var(--marg)" s={m != null ? pct(m, part.customer_price) + '%' : ''} />
         <Stat k="Times run" v={s.jobs} s={`${s.qty.toLocaleString()} pcs total${s.openQty ? `, ${s.openQty.toLocaleString()} open now` : ''}`} />
       </div>
 
@@ -89,7 +89,7 @@ export function PartPanel({ id, level, onClose }) {
                 <td className="num">{priceCell(l)}</td>
                 <td>{vendorById[l.vid]?.name || '—'}</td>
                 <td className="num">{costCell(l)}</td>
-                <td className="num">{money(custAmt(l))}</td>
+                <td className="num cc">{money(custAmt(l))}</td>
               </tr>
             ))}
             {!hist.length && <tr><td colSpan="10"><Empty>This part hasn’t been on any jobs yet.</Empty></td></tr>}

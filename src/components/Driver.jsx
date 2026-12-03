@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useData } from '../lib/data'
 import { addDays, dow, isWeekend, longDay, md, occursOn, today, weekDays, weekStart } from '../lib/dates'
-import { partLabel, stageLook, STOP, vendorShort } from '../lib/board'
+import { entryLook, partLabel, stageLook, vendorShort } from '../lib/board'
 import { HelpButton, HotTag, Thumb } from './ui'
 import DatePickerButton from './DatePicker'
 
@@ -31,7 +31,7 @@ export default function Driver() {
   const scheduleFor = d => {
     const rows = [
       ...items.filter(x => x.loc === 'day' && x.day === d).map(x => ({ slot: x.slot ?? 0, kind: 'part', x })),
-      ...data.bentries.filter(e => e.kind === 'stop' && (e.day === d || (e.repeat && occursOn(e, d)))).map(e => ({ slot: e.slot ?? 0, kind: 'stop', e })),
+      ...data.bentries.filter(e => e.kind === 'stop' && occursOn(e, d)).map(e => ({ slot: e.slot ?? 0, kind: 'stop', e })),
     ]
     return rows.sort((a, b) => a.slot - b.slot)
   }
@@ -93,8 +93,8 @@ export default function Driver() {
           {sched.map((r, i) => r.kind === 'stop'
             ? (
               <div key={'s' + r.e.id + i} className="drvnumwrap"><span className="drvnum">{i + 1}</span>
-                <div className="drvrow" style={{ background: STOP.bg, color: STOP.fg, borderColor: STOP.border }}>
-                  <div className="drvtext"><b>{r.e.vendor_id ? vendorById[r.e.vendor_id]?.name || r.e.label : r.e.label}</b><small>Stop</small></div>
+                <div className="drvrow" style={{ background: entryLook(r.e).bg, color: entryLook(r.e).fg, borderColor: entryLook(r.e).border }}>
+                  <div className="drvtext"><b>{r.e.label || vendorById[r.e.vendor_id]?.name || 'Stop'}</b><small>Stop{r.e.notes ? ` · ${r.e.notes}` : ''}</small></div>
                 </div>
               </div>
             )

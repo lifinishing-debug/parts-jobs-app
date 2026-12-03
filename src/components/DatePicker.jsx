@@ -76,3 +76,41 @@ export default function DatePickerButton({ label, value, week, marks, onPick, cl
     </div>
   )
 }
+
+/* A due date that opens the month calendar when clicked (with Clear). Used on job lines. */
+export function DueButton({ value, onChange, label, empty = 'Set date', className = '', title }) {
+  const [open, setOpen] = useState(null) // fixed position of the pop-up, so tables can't clip it
+  const ref = useRef(null)
+  useEffect(() => {
+    if (!open) return
+    const close = e => { if (ref.current && !ref.current.contains(e.target)) setOpen(null) }
+    const esc = e => { if (e.key === 'Escape') setOpen(null) }
+    const gone = () => setOpen(null)
+    document.addEventListener('mousedown', close)
+    document.addEventListener('keydown', esc)
+    window.addEventListener('scroll', gone, true)
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc); window.removeEventListener('scroll', gone, true) }
+  }, [open])
+  const toggle = e => {
+    if (open) return setOpen(null)
+    const r = e.currentTarget.getBoundingClientRect()
+    const h = 360, w = 296
+    const top = r.bottom + 6 + h > window.innerHeight ? Math.max(8, r.top - h - 6) : r.bottom + 6
+    setOpen({ top, left: Math.min(Math.max(8, r.left), window.innerWidth - w - 8) })
+  }
+  const d = value ? parse(value) : null
+  const text = d ? `${d.getMonth() + 1}/${d.getDate()}/${String(d.getFullYear()).slice(2)}` : empty
+  return (
+    <span className={'duebtnwrap ' + className} ref={ref} onClick={e => e.stopPropagation()}>
+      <button type="button" className={'duebtn' + (value ? '' : ' none')} onClick={toggle} title={title || label} aria-label={`${label}: ${value ? text : 'not set'}`}>
+        {label && <span className="duelbl">{label}</span>}{text}
+      </button>
+      {open && (
+        <div className="dpickpop duepop" style={{ top: open.top, left: open.left }}>
+          <MonthCalendar value={value || today()} onPick={v => { setOpen(null); onChange(v) }} />
+          {value && <button type="button" className="btn ghost small" style={{ marginTop: 6 }} onClick={() => { setOpen(null); onChange(null) }}>Clear date</button>}
+        </div>
+      )}
+    </span>
+  )
+}

@@ -79,7 +79,7 @@ export function CustomerPanel({ id, level, onClose }) {
                 return (
                   <tr key={p.id} className="click" onClick={() => openPanel({ type: 'part', id: p.id })}>
                     <td><span className="partcell"><Thumb photo={mainPhotoByPart[p.id]} size={30} /><span className="link">{p.part_number}</span></span></td>
-                    <td>{p.finish || '—'}</td><td className="num">{p.customer_price != null ? money(p.customer_price) : '—'}</td>
+                    <td>{p.finish || '—'}</td><td className="num cc">{p.customer_price != null ? money(p.customer_price) : '—'}</td>
                     <td className="num">{new Set(pl.map(l => l.job_id)).size}</td><td>{lastJob ? dateFmt(lastJob.created_at) : '—'}</td>
                   </tr>
                 )
@@ -142,7 +142,7 @@ export function VendorPanel({ id, level, onClose }) {
               {rows.map(r => (
                 <tr key={r.job.id} className="click" onClick={() => showJob(r.job.id)}>
                   <td className="link">{r.job.job_number}</td><td><Pill status={r.job.status} /></td><td>{dateFmt(r.job.created_at)}</td>
-                  <td>{[...new Set(r.parts)].filter(Boolean).join(', ')}</td><td className="num">{money(r.cost)}</td>
+                  <td>{[...new Set(r.parts)].filter(Boolean).join(', ')}</td><td className="num vc">{money(r.cost)}</td>
                 </tr>
               ))}
               {!rows.length && <tr><td colSpan="5"><Empty>No work with this vendor yet.</Empty></td></tr>}
@@ -157,7 +157,7 @@ export function VendorPanel({ id, level, onClose }) {
                 <tr key={p.id} className="click" onClick={() => openPanel({ type: 'vendor-po', poId: p.id })}>
                   <td className="link">{p.po_number}</td><td>{dateFmt(p.created_at)}</td>
                   <td>{[...new Set(lines.filter(l => l.vendor_po_id === p.id).map(l => jobById[l.job_id]?.job_number))].filter(Boolean).join(', ') || jobById[p.job_id]?.job_number || '—'}</td>
-                  <td>{p.status === 'void' ? <span className="voidtag">VOID</span> : 'Open'}</td><td className="num">{money(p.total)}</td>
+                  <td>{p.status === 'void' ? <span className="voidtag">VOID</span> : 'Open'}</td><td className="num vc">{money(p.total)}</td>
                 </tr>
               ))}
               {!myPos.length && <tr><td colSpan="5"><Empty>No POs for this vendor yet.</Empty></td></tr>}
@@ -180,8 +180,8 @@ export function JobTable({ jobs, onOpen }) {
           return (
             <tr key={j.id} className="click" onClick={() => onOpen(j.id)}>
               <td className="link">{j.job_number} {hotJobs.has(j.id) && j.status === 'open' && <HotTag />}</td><td>{dateFmt(j.created_at)}</td><td>{customerById[j.customer_id]?.name || '—'}</td><td>{j.customer_po || '—'}</td>
-              <td><Pill status={j.status} /></td><td className="num">{money(j.customer_total)}</td><td className="num">{money(j.vendor_total)}</td>
-              <td className="num" style={{ color: m < 0 ? 'var(--red)' : undefined }}>{money(m)} <span className="muted small">{pct(m, j.customer_total)}%</span></td>
+              <td><Pill status={j.status} /></td><td className="num cc">{money(j.customer_total)}</td><td className="num vc">{money(j.vendor_total)}</td>
+              <td className="num mc">{money(m)} <span className="muted small">{pct(m, j.customer_total)}%</span></td>
             </tr>
           )
         })}

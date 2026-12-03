@@ -3,10 +3,11 @@ import { lineDefaults, finishesFrom } from '../lib/history'
 import { custAmt, vendAmt } from '../lib/calc'
 import { money, num } from '../lib/format'
 import { FinishInput, Icon, PriceInput, Thumb, useUI } from './ui'
+import { DueButton } from './DatePicker'
 
 export const blankLine = () => ({
   key: Math.random().toString(36).slice(2), part_id: '', quantity: '1', finish: '', hot: false,
-  price_type: 'each', customer_price: '', vendor_id: '', cost_type: 'each', vendor_price: '', due_date: '',
+  price_type: 'each', customer_price: '', vendor_id: '', cost_type: 'each', vendor_price: '', due_date: '', vendor_due_date: '',
 })
 
 export const toRow = l => ({
@@ -20,6 +21,7 @@ export const toRow = l => ({
   price_type: l.price_type || 'each',
   cost_type: l.cost_type === 'lot' ? 'lot' : 'each',
   due_date: l.due_date || null,
+  vendor_due_date: l.vendor_due_date || null,
 })
 
 const str = v => (v === '' || v === null || v === undefined ? '' : String(v))
@@ -67,7 +69,7 @@ export default function LineEditor({ lines, setLines, customerId }) {
               </div>
             </div>
             <div className="field"><label>Qty (pieces)</label><input type="number" min="1" inputMode="numeric" value={l.quantity} onChange={e => update(l.key, { quantity: e.target.value })} /></div>
-            <div className="field"><label>Due date</label><input type="date" value={l.due_date || ''} onChange={e => update(l.key, { due_date: e.target.value })} /></div>
+            <div className="field"><label>Customer due</label><DueButton className="field" value={l.due_date || null} onChange={v => update(l.key, { due_date: v })} label="" empty="Pick a date" /></div>
             <div className="field span2"><label>Finish</label><FinishInput value={l.finish} options={finishes} onChange={v => update(l.key, { finish: v })} /></div>
             <div className="field span2"><label>Cust Price</label>
               <PriceInput type={l.price_type} onType={v => update(l.key, { price_type: v })} value={l.customer_price} onValue={v => update(l.key, { customer_price: v })} />
@@ -84,11 +86,12 @@ export default function LineEditor({ lines, setLines, customerId }) {
             <div className="field"><label>Rush</label>
               <label className={'hotcheck' + (l.hot ? ' on' : '')}><input type="checkbox" checked={!!l.hot} onChange={e => update(l.key, { hot: e.target.checked })} /> <Icon name="flame" size={14} /> HOT</label>
             </div>
-            <div className="field"><label>Vendor Amt</label><div className="readval">{money(vendAmt({ ...l, quantity: parseInt(l.quantity) || 0 }))}</div></div>
+            <div className="field"><label>Vendor due</label><DueButton className="field" value={l.vendor_due_date || null} onChange={v => update(l.key, { vendor_due_date: v })} label="" empty="Pick a date" /></div>
+            <div className="field"><label>Vendor Amt</label><div className="readval vc">{money(vendAmt({ ...l, quantity: parseInt(l.quantity) || 0 }))}</div></div>
           </div>
           <div className="leside">
             <div className="muted small">Line</div>
-            <b>{money(custAmt({ ...l, quantity: parseInt(l.quantity) || 0 }))}</b>
+            <b className="cc">{money(custAmt({ ...l, quantity: parseInt(l.quantity) || 0 }))}</b>
             <button className="iconbtn" title="Remove line" onClick={() => setLines(ls => (ls.length > 1 ? ls.filter(x => x.key !== l.key) : [blankLine()]))}><Icon name="trash" size={16} /></button>
           </div>
         </div>
@@ -96,7 +99,7 @@ export default function LineEditor({ lines, setLines, customerId }) {
       <div className="lefoot">
         <button className="btn ghost" onClick={() => setLines(ls => [...ls, blankLine()])}><Icon name="plus" size={16} /> Add another part</button>
         <div className="spacer" />
-        <span className="muted">Cust Total {money(custTotal)} · Vendor Total {money(vendTotal)} · Margin <b>{money(custTotal - vendTotal)}</b></span>
+        <span className="muted">Cust Total <span className="cc">{money(custTotal)}</span> · Vendor Total <span className="vc">{money(vendTotal)}</span> · Margin <b className="mc">{money(custTotal - vendTotal)}</b></span>
       </div>
       <p className="muted small">To send parts from several jobs on one PO (with or without a lot charge), use Create PO on the vendor’s page or Vendor PO on a job.</p>
     </div>

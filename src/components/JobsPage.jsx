@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { api, useData } from '../lib/data'
 import { custAmt, vendAmt } from '../lib/calc'
 import { dateFmt, matches, money, money0, pct, unit } from '../lib/format'
-import { md as mdy } from '../lib/dates'
+import { DueButton } from './DatePicker'
 import { Empty, HelpButton, HotTag, Icon, Pill, Stat, Thumb, useUI } from './ui'
 
 export default function JobsPage({ selectedId, setSelectedId, filter, setFilter }) {
@@ -31,6 +31,9 @@ export default function JobsPage({ selectedId, setSelectedId, filter, setFilter 
         <HelpButton title="Jobs help">
           <p>• Pick a job on the left to see its lines. Click a line to edit it, including its due date. The flame marks a line HOT everywhere, including the Calendar.</p>
           <p>• Amount is the customer total for the line; Vendor Amt is what the vendor charges for it.</p>
+          <p>• Each line has a <b>Cust</b> due date and a <b>Vend</b> due date. Click either one to pick a date. The vendor due date prints on the vendor PO.</p>
+          <p>• Blue numbers are the customer’s price and amount, red numbers are what the vendor charges, green is your margin.</p>
+          <p>• <b>Job sheet</b> prints the whole job for the shop (photos, due dates, vendors, and prices if you want them).</p>
           <p>• Print lets you choose the date on the invoice, packing list and cert. Printing the invoice marks the job invoiced.</p>
           <p>• New lines also show up in Unassigned on the Calendar.</p>
         </HelpButton>
@@ -102,8 +105,8 @@ function JobDetail({ job, onBack }) {
     if (!confirm(`Remove ${partById[l.part_id]?.part_number || 'this part'} from the job?`)) return
     run(() => api.deleteLine(l.id), 'Line removed, totals updated')
   }
-  const priceText = l => (l.price_type === 'lot' ? <>Lot <b>{money(l.customer_price)}</b></> : unit(l.customer_price))
-  const costText = l => (l.cost_type === 'group' ? <span className="lottag">In lot</span> : l.cost_type === 'lot' ? <>Lot {money(l.vendor_price)}</> : unit(l.vendor_price))
+  const priceText = l => (l.price_type === 'lot' ? <>Lot <b className="cc">{money(l.customer_price)}</b></> : <span className="cc">{unit(l.customer_price)}</span>)
+  const costText = l => (l.cost_type === 'group' ? <span className="lottag">In lot</span> : l.cost_type === 'lot' ? <>Lot <span className="vc">{money(l.vendor_price)}</span></> : <span className="vc">{unit(l.vendor_price)}</span>)
 
   return (
     <>
@@ -117,6 +120,7 @@ function JobDetail({ job, onBack }) {
         </div>
         <div className="acts">
           <button className="btn secondary" onClick={() => openPanel({ type: 'job-form', id: job.id })}><Icon name="edit" size={16} /> Edit</button>
+          <button className="btn secondary" title="Print the whole job for the shop" onClick={() => openPanel({ type: 'print', jobId: job.id, sheet: true })}><Icon name="jobs" size={16} /> Job sheet</button>
           <button className="btn secondary" onClick={() => openPanel({ type: 'print', jobId: job.id })}><Icon name="print" size={16} /> Print</button>
           <button className="btn secondary" disabled={!hasVendors} title={hasVendors ? '' : 'Set a vendor on the parts first'} onClick={() => openPanel({ type: 'vendor-po', jobId: job.id })}><Icon name="file" size={16} /> Vendor PO</button>
           {job.status === 'open'
@@ -126,9 +130,9 @@ function JobDetail({ job, onBack }) {
       </div>
 
       <div className="stats four">
-        <Stat k="Cust Total" v={money(ct)} />
-        <Stat k="Vendor Total" v={money(vt)} />
-        <Stat k="Margin" v={money(margin)} color={margin >= 0 ? 'var(--green-d)' : 'var(--red)'} />
+        <Stat k="Cust Total" v={money(ct)} color="var(--cust)" />
+        <Stat k="Vendor Total" v={money(vt)} color="var(--vend)" />
+        <Stat k="Margin" v={money(margin)} color="var(--marg)" />
         <Stat k="Margin %" v={pct(margin, ct) + '%'} />
       </div>
 
@@ -155,7 +159,10 @@ function JobDetail({ job, onBack }) {
                             <Thumb photo={mainPhotoByPart[l.part_id]} size={32} onClick={e => { e.stopPropagation(); openPanel({ type: 'part', id: l.part_id }) }} />
                             <span>
                               <a className="link" onClick={e => { e.stopPropagation(); openPanel({ type: 'part', id: l.part_id }) }}>{p?.part_number || '(deleted part)'}</a> {l.hot && <HotTag />}
-                              {(l.due_date || job.due_date) && <div className="duetag">Due {mdy(l.due_date || job.due_date)}</div>}
+                              <div className="duerow">
+                                <DueButton label="Cust" title="Customer due date" value={l.due_date || job.due_date || null} empty="+ due" onChange={v => run(() => api.updateLine(l.id, { due_date: v }), v ? 'Customer due date set' : 'Customer due date cleared')} />
+                                <DueButton label="Vend" title="Vendor due date (prints on the vendor PO)" className="vend" value={l.vendor_due_date || null} empty="+ due" onChange={v => run(() => api.updateLine(l.id, { vendor_due_date: v }), v ? 'Vendor due date set' : 'Vendor due date cleared')} />
+                              </div>
                               {p?.notes && <div className="muted small clip" title={p.notes}>{p.notes}</div>}
                             </span>
                           </span>
@@ -163,11 +170,11 @@ function JobDetail({ job, onBack }) {
                         <td>{l.finish || p?.finish || '—'}</td>
                         <td className="num">{l.quantity?.toLocaleString()}</td>
                         <td className="num">{priceText(l)}</td>
-                        <td className="num">{money(custAmt(l))}</td>
+                        <td className="num cc">{money(custAmt(l))}</td>
                         <td>{vendorById[l.vid]?.name || '—'}{l.vendor_po_id && poById[l.vendor_po_id] && <div><a className="potag" onClick={e => { e.stopPropagation(); openPanel({ type: 'vendor-po', poId: l.vendor_po_id }) }}>On PO {poById[l.vendor_po_id].po_number}</a></div>}</td>
                         <td className="num">{costText(l)}</td>
-                        <td className="num">{grouped ? <span className="muted">in lot</span> : money(vendAmt(l))}</td>
-                        <td className="num" style={{ color: !grouped && custAmt(l) - vendAmt(l) < 0 ? 'var(--red)' : undefined }}>{grouped ? <span className="muted">see lot</span> : money(custAmt(l) - vendAmt(l))}</td>
+                        <td className="num">{grouped ? <span className="muted">in lot</span> : <span className="vc">{money(vendAmt(l))}</span>}</td>
+                        <td className="num mc">{grouped ? <span className="muted">see lot</span> : money(custAmt(l) - vendAmt(l))}</td>
                         <td className="rowacts" onClick={e => e.stopPropagation()}>
                           <button className={'iconbtn hotbtn' + (l.hot ? ' on' : '')} title={l.hot ? 'Remove HOT' : 'Mark HOT'} onClick={() => run(() => api.updateLine(l.id, { hot: !l.hot }), l.hot ? 'No longer HOT' : 'Marked HOT')}><Icon name="flame" size={16} /></button>
                           <button className="iconbtn" title="Remove line" onClick={() => removeLine(l)}><Icon name="trash" size={16} /></button>
@@ -183,18 +190,18 @@ function JobDetail({ job, onBack }) {
                     const po = pos.find(p => p.id === x.po_id)
                     return (
                       <tr key={x.id} className="lotrow click" title="Open the PO" onClick={() => po && openPanel({ type: 'vendor-po', poId: po.id })}>
-                        <td colSpan="5"><span className="lottag">Lot{po ? ` · PO ${po.po_number}` : ''}</span> {money(x.amount)} lot charge{others.length ? `, shared with job ${others.join(', ')}` : ''}{x.note ? ` · ${x.note}` : ''}</td>
+                        <td colSpan="5"><span className="lottag">Lot{po ? ` · PO ${po.po_number}` : ''}</span> <span className="vc">{money(x.amount)}</span> lot charge{others.length ? `, shared with job ${others.join(', ')}` : ''}{x.note ? ` · ${x.note}` : ''}</td>
                         <td>{vendorById[x.vendor_id]?.name || '—'}</td>
                         <td className="num">—</td>
-                        <td className="num"><b>{money(share)}</b><div className="muted small">this job’s share</div></td>
-                        <td className="num">{money(mine.reduce((t, l) => t + custAmt(l), 0) - share)}</td>
+                        <td className="num"><b className="vc">{money(share)}</b><div className="muted small">this job’s share</div></td>
+                        <td className="num mc">{money(mine.reduce((t, l) => t + custAmt(l), 0) - share)}</td>
                         <td></td>
                       </tr>
                     )
                   })}
                   {!jobLines.length && <tr><td colSpan="10"><Empty>No parts on this job yet.</Empty></td></tr>}
                 </tbody>
-                {jobLines.length > 0 && <tfoot><tr><td colSpan="4" className="num">Totals</td><td className="num">{money(ct)}</td><td colSpan="2"></td><td className="num">{money(vt)}</td><td className="num">{money(margin)}</td><td></td></tr></tfoot>}
+                {jobLines.length > 0 && <tfoot><tr><td colSpan="4" className="num">Totals</td><td className="num cc">{money(ct)}</td><td colSpan="2"></td><td className="num vc">{money(vt)}</td><td className="num mc">{money(margin)}</td><td></td></tr></tfoot>}
               </table>
             </div>
             <div className="belowtable">
