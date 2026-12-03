@@ -205,13 +205,28 @@ export default function Board() {
   }
   const menuItem = menu && rich.find(x => x.id === menu.id)
 
+  // Vendors split into a column on each side of the week
+  const half = Math.ceil(vendors.length / 2)
+  const leftVendors = vendors.slice(0, half)
+  const rightVendors = vendors.slice(half)
+  const vendorBox = v => {
+    const list = inVendor(v.id)
+    return (
+      <section key={v.id} className="gvendor" onDragOver={allow} onDrop={onDrop({ vendor: v.id })}>
+        <div className="gvendorhead"><b title={v.name}>{vendorShort(v)}</b><em>{list.length || ''}</em></div>
+        {list.map(it => <PartCard key={it.id} it={it} />)}
+        {!list.length && <span className="gdrop">Drop parts here</span>}
+      </section>
+    )
+  }
+
   const legend = [...stages.map(s => ({ ...stageLook(s), name: s.name })), { ...STOP, style: 'solid', name: 'Driver stop' }, { ...PERSONAL, style: 'solid', name: 'Personal' }, { ...MAINT, style: 'solid', name: 'Maintenance' }]
 
   return (
     <div className="gcal">
       <div className="ghead">
         <h1>Calendar</h1>
-        <span className="gsum" title="All open jobs, customer pricing">{openJobs.length} open {openJobs.length === 1 ? 'job' : 'jobs'} · {money0(openTotal)}</span>
+        <span className="gsum" title="All open jobs, customer pricing"><b>{openJobs.length}</b> open {openJobs.length === 1 ? 'job' : 'jobs'} · <b>{money0(openTotal)}</b></span>
         <div className="gnav">
           <button className="btn secondary small" onClick={() => setFocus(today())}>Today</button>
           <button className="gicon" aria-label="Previous week" onClick={() => setFocus(addDays(focus, -7))}>‹</button>
@@ -220,7 +235,7 @@ export default function Board() {
         </div>
         <div className="spacer" />
         <a className="btn secondary small" href="/driver" target="_blank" rel="noreferrer">Driver view ↗</a>
-        <button className="btn secondary small" onClick={toggleSide} aria-pressed={side}>{side ? 'Hide vendors ›' : '‹ Show vendors'}</button>
+        <button className="btn secondary small" onClick={toggleSide} aria-pressed={side}>{side ? 'Hide vendors' : 'Show vendors'}</button>
         <HelpButton title="Calendar help">
           <p>• New job lines land in <b>Unassigned</b>. Drag them to a vendor or a day.</p>
           <p>• Drag anything anywhere. Dropping on a filled slot, or on the thin line between two, slides the others down. Empty slots stay as spacing.</p>
@@ -241,6 +256,7 @@ export default function Board() {
       </section>
 
       <div className={'gbody' + (side ? '' : ' noside')}>
+        {side && <aside className="gside">{leftVendors.map(vendorBox)}</aside>}
         <section className="gweek">
           {days.map(day => {
             const n = slotCount(day)
@@ -298,7 +314,7 @@ export default function Board() {
                       </div>
                     </div>
                   ))}
-                  <button className="bmore" onClick={async () => { try { await api.setDaySlots(day, n + 3); reload() } catch (e) { fail(e) } }}>+ more slots</button>
+                  <button className="bmore" onClick={async () => { try { await api.setDaySlots(day, n + 3); reload() } catch (e) { fail(e) } }} title="Add 3 more slots to this day">+ more</button>
                 </div>
               </div>
             )
@@ -307,16 +323,7 @@ export default function Board() {
 
         {side && (
           <aside className="gside">
-            {vendors.map(v => {
-              const list = inVendor(v.id)
-              return (
-                <section key={v.id} className="gvendor" onDragOver={allow} onDrop={onDrop({ vendor: v.id })}>
-                  <div className="gvendorhead"><b title={v.name}>{vendorShort(v)}</b><em>{list.length || ''}</em></div>
-                  {list.map(it => <PartCard key={it.id} it={it} />)}
-                  {!list.length && <span className="gdrop">Drop parts here</span>}
-                </section>
-              )
-            })}
+            {rightVendors.map(vendorBox)}
             <section className="gvendor gdone">
               <div className="gvendorhead"><b>Delivered</b><em>{delivered.length || ''}</em>{delivered.length > 0 && <button className="btn ghost small" onClick={() => clearItems(delivered)}>Clear all</button>}</div>
               {delivered.map(it => (
