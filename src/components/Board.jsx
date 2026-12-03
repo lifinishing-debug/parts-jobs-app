@@ -197,7 +197,7 @@ export default function Board() {
         onClick={e => { setEditor(null); setMenu(menu?.id === it.id ? null : { id: it.id, rect: e.currentTarget.getBoundingClientRect() }) }}
         style={{ background: L.bg, color: L.fg, borderColor: L.border, borderStyle: L.style }}
         title={partLabel(it.line, data, { withPo: true }) + ' · ' + L.name}>
-        <span className="gtext">{partLabel(it.line, data, { withJob: !compact })}</span>
+        <span className="gtext">{partLabel(it.line, data, { withJob: !compact, withPart: !compact })}</span>
         {poNum(it.line) && <span className="bpo">PO {poNum(it.line)}</span>}
         {it.line.hot && <HotTag />}
       </button>
@@ -406,6 +406,7 @@ function PartPopup({ it, data, poNum, customer, onStage, onHot, onEditLine, onJo
     <div className="gpartpop">
       <div className="gpophead"><b>{partLabel(it.line, data)}</b>{it.line.hot && <HotTag />}</div>
       <div className="gfacts">
+        <div><span>Part #</span><b style={{ fontSize: 15 }}>{data.partById[it.line.part_id]?.part_number || '—'}</b></div>
         <div><span>Customer</span>{customer?.name || '—'}</div>
         <div><span>Customer PO</span>{it.job.customer_po || '—'}</div>
         <div><span>Job</span>{it.job.job_number}{poNum ? ` · Vendor PO ${poNum}` : ''}</div>
