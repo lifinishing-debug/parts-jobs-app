@@ -10,6 +10,7 @@ import { CustomerPanel, CustomerForm, VendorPanel, VendorForm } from './componen
 import PrintPanel, { VendorPoPanel } from './components/PrintDocs'
 import Board from './components/Board'
 import Driver from './components/Driver'
+import PhotoHelper from './components/PhotoHelper'
 import MaintenancePage, { MaintenanceForm } from './components/Maintenance'
 import './App.css'
 
@@ -34,8 +35,10 @@ const PANELS = {
 const DRIVER_UI = { toast: () => {}, openPanel: () => {}, closeTop: () => {}, showJob: () => {} }
 
 export default function App() {
-  const driver = typeof window !== 'undefined' && window.location.pathname.replace(/\/+$/, '') === '/driver'
-  return <DataProvider>{driver ? <UIContext.Provider value={DRIVER_UI}><Driver /></UIContext.Provider> : <Shell />}</DataProvider>
+  const path = typeof window !== 'undefined' ? window.location.pathname.replace(/\/+$/, '') : ''
+  if (path === '/driver') return <DataProvider><UIContext.Provider value={DRIVER_UI}><Driver /></UIContext.Provider></DataProvider>
+  if (path === '/photos') return <DataProvider><UIContext.Provider value={DRIVER_UI}><PhotoHelper /></UIContext.Provider></DataProvider>
+  return <DataProvider><Shell /></DataProvider>
 }
 
 function Shell() {

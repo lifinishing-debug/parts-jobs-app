@@ -336,6 +336,7 @@ export function SettingsPage() {
       </div>
       <StagesCard />
       <FinishesCard />
+      <PhonePagesCard />
       <PhotoShrinkCard />
       <ShortNamesCard kind="customers" />
       <ShortNamesCard kind="vendors" />
@@ -524,6 +525,27 @@ function PhotoShrinkCard() {
       <div style={{ padding: '14px 20px 18px', display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
         <span>{prog?.msg || (prog ? `Shrinking ${prog.done} of ${prog.total}…` : `${old.length} photo${old.length === 1 ? '' : 's'} saved before photos were shrunk on upload. Shrinking makes them load faster and use much less storage. The big originals are removed.`)}</span>
         {!prog && <button className="btn primary" onClick={run}>Shrink {old.length} photo{old.length === 1 ? '' : 's'}</button>}
+      </div>
+    </div>
+  )
+}
+
+/* Links to the phone pages (driver view, photo helper) */
+function PhonePagesCard() {
+  const base = typeof window !== 'undefined' ? window.location.origin : ''
+  const rows = [['Driver view', '/driver', 'Read-only schedule and vendors for the driver.'], ['Photos', '/photos', 'For a helper: find a part and add or delete its photos. Nothing else.']]
+  return (
+    <div className="card" style={{ maxWidth: 720, marginTop: 16 }}>
+      <div className="cardhead">Phone pages <span className="muted small" style={{ fontWeight: 400, marginLeft: 8 }}>Open on the phone and “Add to Home Screen”</span></div>
+      <div style={{ padding: '10px 20px 16px' }}>
+        {rows.map(([n, path, d]) => (
+          <div key={path} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 0', borderBottom: '1px solid #eef0f2', flexWrap: 'wrap' }}>
+            <b style={{ width: 110 }}>{n}</b>
+            <a className="link" href={path} target="_blank" rel="noreferrer">{base}{path}</a>
+            <span className="muted small" style={{ flexBasis: '100%', marginLeft: 122 }}>{d}</span>
+          </div>
+        ))}
+        <p className="muted small" style={{ margin: '10px 0 0' }}>Until login is added, anyone with these links can open them.</p>
       </div>
     </div>
   )

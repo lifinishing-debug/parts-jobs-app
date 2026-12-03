@@ -629,3 +629,28 @@ table.grid tfoot td{font-weight:700;border-bottom:0;border-top:2px solid var(--b
 .gallday:has(.gentry) .galladd{position:static;align-self:flex-end}
 .gallcheck{display:inline-flex;align-items:center;gap:5px;margin-left:auto;font-size:13px;white-space:nowrap}
 .gdone{border-style:dashed}
+
+/* ---------- photo helper (phone) ---------- */
+.ph{max-width:560px;margin:0 auto;padding:0 12px 40px;background:var(--bg);min-height:100vh}
+.phhead{display:flex;align-items:center;gap:8px;padding:12px 0;font-size:18px;position:sticky;top:0;background:var(--bg);z-index:5}
+.phback{width:40px;height:40px;border-radius:50%;border:1px solid var(--border);background:#fff;display:inline-grid;place-items:center;cursor:pointer}
+.phsub{color:var(--muted);margin:-6px 0 10px;font-size:14px}
+.phrow{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:#fff;border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin-bottom:8px;cursor:pointer;font-family:inherit;font-size:15px;color:inherit}
+.phrow span{flex:1;min-width:0;display:flex;flex-direction:column}
+.phrow small{color:var(--muted);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.phrow em{font-style:normal;font-size:13px;font-weight:600;color:var(--green-d);white-space:nowrap}
+.phrow em.none{color:#9aa0a6;font-weight:500}
+.phsearch{width:100%;height:46px;border:1px solid #8d9096;border-radius:10px;padding:0 14px;font-size:16px;margin-bottom:10px;font-family:inherit}
+.phbtns{display:flex;gap:8px;margin-bottom:10px}
+.phbtns .btn{flex:1;height:48px;justify-content:center;font-size:16px}
+.phbusy{background:#e8f0fe;color:#1967d2;border-radius:8px;padding:8px 12px;margin-bottom:8px;font-weight:600}
+.phmsg{background:#e6f4ea;color:#137333;border-radius:8px;padding:8px 12px;margin-bottom:8px;font-weight:600}
+.phmsg.bad{background:#fce8e6;color:#a50e0e}
+.phgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.phcell{position:relative;aspect-ratio:1;border:0;padding:0;border-radius:8px;overflow:hidden;background:#e8eaed;cursor:pointer}
+.phcell img{width:100%;height:100%;object-fit:cover;display:block}
+.phcell i{position:absolute;left:4px;top:4px;background:var(--green);color:#fff;font-style:normal;font-size:11px;font-weight:700;border-radius:8px;padding:1px 6px}
+.phempty{padding:20px;text-align:center}
+.phlight .phlightbtns{display:flex;gap:10px}
+.phlight .phlightbtns button{position:static;font-size:15px;height:44px;padding:0 16px}
+.phlight .phlightbtns .btn.secondary{background:#fff;border:1px solid #8d9096;color:#202124}
