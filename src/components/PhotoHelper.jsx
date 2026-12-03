@@ -9,7 +9,7 @@ import { HelpButton, Icon } from './ui'
 */
 export default function PhotoHelper() {
   const data = useData()
-  const [tab, setTab] = useState('jobs')
+  const [tab, setTab] = useState('parts')
   const [jobId, setJobId] = useState(null)
   const [partId, setPartId] = useState(null)
   const [q, setQ] = useState('')
@@ -33,7 +33,7 @@ export default function PhotoHelper() {
         <b>{job ? `Job ${job.job_number}` : 'LIF Photos'}</b>
         <div className="spacer" />
         <HelpButton title="Photos help">
-          <p>• Find the part: tap an <b>open job</b>, then the part, or use <b>Search</b> for a part number or customer.</p>
+          <p>• <b>Parts</b> shows every part on an open job. Type a part number or customer to find any part. <b>By job</b> lets you pick a job first.</p>
           <p>• Tap <b>Take photo</b> to use the camera, or <b>Choose photos</b> to pick from the phone’s pictures. Photos are made smaller automatically before they upload.</p>
           <p>• Tap a photo to see it bigger. You can delete it from there.</p>
           <p>• Tip: add this page to your home screen so it opens like an app.</p>
@@ -58,8 +58,8 @@ export default function PhotoHelper() {
       ) : (
         <>
           <div className="drvtabs">
-            <button className={tab === 'jobs' ? 'on' : ''} onClick={() => setTab('jobs')}>Open jobs</button>
-            <button className={tab === 'search' ? 'on' : ''} onClick={() => setTab('search')}>Search</button>
+            <button className={tab === 'parts' ? 'on' : ''} onClick={() => setTab('parts')}>Parts</button>
+            <button className={tab === 'jobs' ? 'on' : ''} onClick={() => setTab('jobs')}>By job</button>
           </div>
           {tab === 'jobs' && openJobs.map(j => {
             const n = lines.filter(l => l.job_id === j.id).length
@@ -71,7 +71,7 @@ export default function PhotoHelper() {
             )
           })}
           {tab === 'jobs' && !openJobs.length && <div className="muted phempty">No open jobs.</div>}
-          {tab === 'search' && <SearchParts q={q} setQ={setQ} onPick={setPartId} custName={custName} photoCount={photoCount} />}
+          {tab === 'parts' && <SearchParts q={q} setQ={setQ} onPick={(pid, jid) => { setJobId(jid || null); setPartId(pid) }} custName={custName} photoCount={photoCount} />}
         </>
       )}
     </div>
@@ -79,21 +79,41 @@ export default function PhotoHelper() {
 }
 
 function SearchParts({ q, setQ, onPick, custName, photoCount }) {
-  const { parts } = useData()
-  const res = useMemo(() => (q.trim() ? parts.filter(p => matches(q, p.part_number, custName(p.customer_id))).slice(0, 60) : []), [q, parts, custName])
+  const { parts, lines, jobs } = useData()
+  // Without a search: the parts on open jobs (newest first). With a search: any part that matches.
+  const openRows = useMemo(() => {
+    const open = new Map(jobs.filter(j => j.status === 'open').map(j => [j.id, j]))
+    const seen = new Set()
+    const out = []
+    for (const l of lines) {
+      const j = open.get(l.job_id)
+      if (!j || seen.has(l.part_id)) continue
+      seen.add(l.part_id)
+      out.push({ part_id: l.part_id, job: j, finish: l.finish })
+    }
+    return out
+  }, [lines, jobs])
+  const partsById = useMemo(() => Object.fromEntries(parts.map(p => [p.id, p])), [parts])
+  const searching = q.trim().length > 0
+  const rows = searching
+    ? parts.filter(p => matches(q, p.part_number, custName(p.customer_id))).slice(0, 80).map(p => ({ part_id: p.id, job: openRows.find(r => r.part_id === p.id)?.job, finish: p.finish }))
+    : openRows
   return (
     <>
-      <input className="phsearch" type="search" placeholder="Part # or customer" value={q} onChange={e => setQ(e.target.value)} autoFocus />
-      {res.map(p => {
+      <input className="phsearch" type="search" placeholder="Search part # or customer" value={q} onChange={e => setQ(e.target.value)} />
+      {!searching && <div className="phlabel">Parts on open jobs</div>}
+      {rows.map(r => {
+        const p = partsById[r.part_id]
+        if (!p) return null
         const n = photoCount(p.id)
         return (
-          <button key={p.id} className="phrow" onClick={() => onPick(p.id)}>
-            <span><b>{p.part_number}</b><small>{custName(p.customer_id)}{p.finish ? ` · ${p.finish}` : ''}</small></span>
+          <button key={p.id} className="phrow" onClick={() => onPick(p.id, r.job?.id)}>
+            <span><b>{p.part_number}</b><small>{custName(p.customer_id)}{r.finish || p.finish ? ` · ${r.finish || p.finish}` : ''}{r.job ? ` · Job ${r.job.job_number}` : ''}</small></span>
             <em className={n ? '' : 'none'}>{n ? `${n} photo${n === 1 ? '' : 's'}` : 'No photos'}</em>
           </button>
         )
       })}
-      {q.trim() && !res.length && <div className="muted phempty">No parts match.</div>}
+      {!rows.length && <div className="muted phempty">{searching ? 'No parts match.' : 'No parts on open jobs. Search to find any part.'}</div>}
     </>
   )
 }
