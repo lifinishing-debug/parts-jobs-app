@@ -845,3 +845,15 @@ table.grid tfoot td{font-weight:700;border-bottom:0;border-top:2px solid var(--b
 .hotbtn2{background:var(--hot);color:var(--hot-t);border:1px solid #e0b400}
 .hotbtn2:hover{filter:brightness(.96)}
 .hotbtn2.on{background:#fff;color:var(--hot-t)}
+/* Job sheet: 11 columns, so smaller type and tighter cells so it fits the page width */
+.pd2.jobsheet .pdtable2{table-layout:auto;font-size:11px}
+.pd2.jobsheet .pdtable2 thead th{font-size:9px;letter-spacing:.2px;padding:6px 4px;white-space:normal;line-height:1.2;vertical-align:bottom}
+.pd2.jobsheet .pdtable2 tbody td,.pd2.jobsheet .pdtable2 tfoot td{padding:6px 4px}
+.pd2.jobsheet .pdtable2 td:nth-child(2){min-width:110px}
+.pd2.jobsheet .pdtable2 td:nth-child(3){min-width:120px}
+.pd2.jobsheet .pdthumb{width:40px;height:40px}
+.pd2.jobsheet .pdpartnote{font-size:10.5px}
+.pd2.jobsheet .pdtable2 .num{white-space:nowrap}
+.pd2.jobsheet .pddues{white-space:nowrap;font-size:10.5px}
+.pd2.jobsheet .pddues span{display:inline-block;width:30px;color:#71717a;font-size:9px;text-transform:uppercase;font-weight:700}
+.pd2.jobsheet .pdamt{font-weight:700;margin-top:2px}

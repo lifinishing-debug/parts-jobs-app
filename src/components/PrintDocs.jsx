@@ -188,34 +188,32 @@ function JobSheet({ job, jobLines, date }) {
         </div>
       </div>
       <table className="pdtable2">
-        <thead><tr><th style={{ width: 54 }}></th><th>Part</th><th>Finish</th><th className="num">Qty</th><th>Cust due</th><th>Vendor</th><th>Vendor due</th>
-          <><th className="num">Cust price</th><th className="num">Amount</th><th className="num">Vendor cost</th><th className="num">Vendor amt</th></></tr></thead>
+        <thead><tr><th style={{ width: 46 }}></th><th>Part</th><th>Finish</th><th className="num">Qty</th><th>Due</th><th>Vendor</th>
+          <th className="num">Customer<br />price · amount</th><th className="num">Vendor<br />cost · amount</th></tr></thead>
         <tbody>
           {jobLines.map(l => {
             const p = partById[l.part_id]
             const ph = mainPhotoByPart[l.part_id]
             const po = l.vendor_po_id && pos.find(x => x.id === l.vendor_po_id)
+            const cd = d(l.due_date || job.due_date), vd = d(l.vendor_due_date)
             return (
               <tr key={l.id}>
                 <td>{ph && <img className="pdthumb" src={ph.thumb_path || ph.storage_path} alt="" />}</td>
                 <td><b>{partNo(p)}</b>{l.hot && <span className="pdhottag">HOT</span>}{p?.notes && <div className="pdpartnote">{p.notes}</div>}</td>
                 <td>{l.finish || p?.finish || '—'}{p?.material && <div className="pdpartnote">Mat: {p.material}</div>}</td>
                 <td className="num">{l.quantity?.toLocaleString()}</td>
-                <td>{d(l.due_date || job.due_date)}</td>
+                <td className="pddues">{cd && <div><span>Cust</span> {cd}</div>}{vd && <div><span>Vend</span> {vd}</div>}</td>
                 <td>{vendorById[l.vid]?.name || '—'}{po ? <div className="pdpartnote">PO {po.po_number}</div> : null}</td>
-                <td>{d(l.vendor_due_date)}</td>
-                <>
-                  <td className="num">{l.price_type === 'lot' ? `Lot ${money(l.customer_price)}` : unit(l.customer_price)}</td>
-                  <td className="num">{money(custAmt(l))}</td>
-                  <td className="num">{l.cost_type === 'group' ? 'In lot' : l.cost_type === 'lot' ? `Lot ${money(l.vendor_price)}` : unit(l.vendor_price)}</td>
-                  <td className="num">{money(vendAmt(l))}</td>
-                </>
+                <td className="num">{l.price_type === 'lot' ? `Lot ${money(l.customer_price)}` : unit(l.customer_price)}<div className="pdamt">{money(custAmt(l))}</div></td>
+                <td className="num">{l.cost_type === 'group' ? 'In lot' : l.cost_type === 'lot' ? `Lot ${money(l.vendor_price)}` : unit(l.vendor_price)}<div className="pdamt">{money(vendAmt(l))}</div></td>
               </tr>
             )
           })}
         </tbody>
-        <tfoot><tr><td colSpan="8" className="num">Totals</td><td className="num">{money(ct)}</td><td></td><td className="num">{money(vt)}</td></tr>
-          <tr><td colSpan="8" className="num">Margin</td><td className="num" colSpan="3">{money(ct - vt)}</td></tr></tfoot>
+        <tfoot>
+          <tr><td colSpan="6" className="num">Totals</td><td className="num">{money(ct)}</td><td className="num">{money(vt)}</td></tr>
+          <tr><td colSpan="6" className="num">Margin</td><td className="num" colSpan="2">{money(ct - vt)}</td></tr>
+        </tfoot>
       </table>
       {job.notes && <div className="pdnote"><b>Job notes:</b> {job.notes}</div>}
     </div>
