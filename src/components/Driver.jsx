@@ -82,6 +82,7 @@ export default function Driver() {
           <p>• To close a details panel, tap ×, tap outside it, or drag it down.</p>
           <p>• Use the buttons at the bottom to switch between <b>Schedule</b>, <b>Vendors</b> and <b>Notes</b>.</p>
           <p>• <b>Notes</b> is a notepad shared with the office. A dot means the office wrote something new.</p>
+          <p>• The moon / sun button at the top switches between dark and light. It starts out matching your phone’s setting.</p>
           <p>• You can change a part’s status, a stop’s description and the shared notes. Call the office for anything else.</p>
         </HelpButton>}
       tabs={<>

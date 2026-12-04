@@ -37,6 +37,7 @@ export default function PhotoHelper() {
           <p>• <b>Parts</b> shows every part on an open job. Type a part number or customer to find any part. <b>By job</b> lets you pick a job first. Switch between them with the buttons at the bottom.</p>
           <p>• Tap <b>Take photo</b> to use the camera, or <b>Choose photos</b> to pick from the phone’s pictures. Photos are made smaller automatically before they upload.</p>
           <p>• Tap a photo to see it bigger. You can delete it from there.</p>
+          <p>• The moon / sun button at the top switches between dark and light. It starts out matching your phone’s setting.</p>
           <p>• Tip: add this page to your home screen so it opens like an app.</p>
         </HelpButton>}
       tabs={<>

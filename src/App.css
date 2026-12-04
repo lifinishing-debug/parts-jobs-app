@@ -809,3 +809,67 @@ html.mobroot,html.mobroot body{background:#f2f2f7}
   .notesmodal .notesarea{flex:1;min-height:0;resize:none;font-size:16px;-webkit-overflow-scrolling:touch;overflow-y:auto}
   .notesmodal .notesfoot .btn{display:none}
 }
+
+/* ===== Phone pages: dark mode ===== */
+html.mobroot.mobdark,html.mobroot.mobdark body{background:#000;color-scheme:dark}
+.mobdark .mob{--mtext:#f5f5f7;--msub:#98989f;--mline:rgba(84,84,88,.65);--mblue:#0a84ff}
+.mobdark .mbar{background:rgba(0,0,0,.78)}
+.mobdark .mtabs{background:rgba(22,22,24,.9)}
+.mobdark .mtab{color:#8d8d93}
+.mobdark .mtabdot{border-color:#161618}
+.mobdark .mround{background:rgba(118,118,128,.28);color:#f5f5f7}
+.mobdark .mweekpick .dpickbtn{background:#1c1c1e;color:#f5f5f7;box-shadow:none}
+.mobdark .dpickpop{background:#1c1c1e;border-color:#38383a;color:#f5f5f7;box-shadow:0 10px 30px rgba(0,0,0,.6)}
+.mobdark .mcalhead button{color:#f5f5f7}
+.mobdark .mcalhead button:hover,.mobdark .mcalday:hover{background:#2c2c2e}
+.mobdark .mcalday.out{color:#5a5a5e}
+.mobdark .mcalday.wk{background:rgba(10,132,255,.2)}
+.mobdark .mcalday.sel{background:#0a84ff}
+.mobdark .mcalfoot{border-color:#38383a}
+.mobdark .mcalfoot input{background:#2c2c2e;border-color:#48484a;color:#f5f5f7}
+.mobdark .mdays button{background:#1c1c1e;box-shadow:none}
+.mobdark .mdays button.wk{background:#121214}
+.mobdark .mdays button i{background:rgba(10,132,255,.22);color:#64b5ff}
+.mobdark .mdays button.on{background:#0a84ff;box-shadow:0 4px 14px rgba(10,132,255,.4)}
+.mobdark .mdays button.on i{background:rgba(255,255,255,.25);color:#fff}
+.mobdark .msection em{background:rgba(118,118,128,.28)}
+.mobdark .mcard{background:#1c1c1e;box-shadow:none}
+.mobdark .mcard:active{background:#2c2c2e}
+.mobdark .thumb.none{background:#2c2c2e;border-color:#38383a;color:#8d8d93}
+.mobdark .mnum{background:rgba(118,118,128,.28);color:#c7c7cc}
+.mobdark .mchev{color:#5a5a5e}
+.mobdark .mlist{background:#1c1c1e;box-shadow:none}
+.mobdark .mrow{background:#1c1c1e;color:#f5f5f7}
+.mobdark .mrow:active{background:#2c2c2e}
+.mobdark .mrow em{color:#30d158}
+.mobdark .mrow em.none{color:#8d8d93}
+.mobdark .msearch{background:rgba(118,118,128,.24)}
+.mobdark .mob .phbtns .btn.secondary{background:#1c1c1e;color:#0a84ff;box-shadow:none}
+.mobdark .mob .phbtns .btn.primary{background:#0a84ff;border-color:#0a84ff}
+.mobdark .mob .phcell{background:#2c2c2e}
+.mobdark .mob .phbusy{background:rgba(10,132,255,.18);color:#64b5ff}
+.mobdark .mob .phmsg{background:rgba(48,209,88,.16);color:#30d158}
+.mobdark .mob .phmsg.bad{background:rgba(255,69,58,.16);color:#ff6961}
+.mobdark .mob .muted,.mobdark .mob .loading{color:#98989f}
+.mobdark .msheetwrap{background:rgba(0,0,0,.6)}
+.mobdark .msheet{background:#1c1c1e;color:#f5f5f7;box-shadow:0 -6px 30px rgba(0,0,0,.6)}
+.mobdark .mhandle{background:#48484a}
+.mobdark .msheet .drvfacts{background:#2c2c2e}
+.mobdark .msheet .drvfacts span,.mobdark .msheet .drvlbl{color:#98989f}
+.mobdark .msheet .link{color:#64b5ff}
+.mobdark .msheet .drvstage.on{box-shadow:0 0 0 3px #0a84ff}
+.mobdark .msheet .btn.secondary{background:#2c2c2e;border-color:#3a3a3c;color:#f5f5f7}
+.mobdark .msheet .btn.primary{background:#0a84ff;border-color:#0a84ff}
+.mobdark .msheet .btn:disabled{opacity:.45}
+.mobdark .notesarea{background:#1c1c1e;border-color:#3a3a3c;color:#f5f5f7}
+.mobdark .notesarea::placeholder{color:#636366}
+/* help and notes windows open over the whole page */
+.mobdark .overlay{background:rgba(0,0,0,.6)}
+.mobdark .modal{background:#1c1c1e;color:#f5f5f7;box-shadow:0 10px 40px rgba(0,0,0,.7)}
+.mobdark .modal .muted{color:#98989f}
+.mobdark .modal .btn.primary{background:#0a84ff;border-color:#0a84ff}
+.mobdark .notesdonetop{color:#0a84ff}
+.mobdark .notesconflict{background:#3a3000;border-color:#6b5a00;color:#ffe066}
+.mobdark .mdays button i.none{background:transparent}
+.mobdark .mtab.on{color:#0a84ff}
+.mobdark .mob .livedot{color:#98989f}
