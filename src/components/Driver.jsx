@@ -31,8 +31,16 @@ export default function Driver() {
     const line = lineById[it.job_part_id]
     return { ...it, line, job: line && jobById[line.job_id], stage: stageById[it.stage_id] || stageByKey.new }
   }).filter(x => x.line && x.job && x.loc !== 'cleared' && x.loc !== 'pool')
-  // Delivered parts stay on their day (so the driver sees what he marked) but leave the vendor lists
-  const atVendor = items.filter(x => x.stage?.key !== 'done')
+  // Delivered parts stay on their day (so the driver sees what he marked). They leave the vendor
+  // lists only once every part of their job is delivered (same rule as the office calendar).
+  const allDone = new Map()
+  data.bitems.filter(it => it.loc !== 'cleared').forEach(it => {
+    const line = lineById[it.job_part_id]
+    if (!line) return
+    const st = stageById[it.stage_id] || stageByKey.new
+    allDone.set(line.job_id, (allDone.get(line.job_id) ?? true) && st?.key === 'done')
+  })
+  const atVendor = items.filter(x => !allDone.get(x.job.id))
 
   const thisWeek = weekStart(today())
   const weekOf = weekStart(day)

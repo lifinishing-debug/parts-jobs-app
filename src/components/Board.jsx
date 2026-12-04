@@ -49,9 +49,14 @@ export default function Board() {
     const stage = stageById[it.stage_id] || newStage
     return { ...it, line, job, stage }
   }).filter(x => x.line && x.job)
-  const delivered = rich.filter(x => x.loc !== 'cleared' && x.stage?.key === 'done')
-  const deliveredGroups = groupByJob(delivered)
-  const active = rich.filter(x => x.loc !== 'cleared' && x.stage?.key !== 'done')
+  // A job only moves to Delivered when every one of its parts on the calendar is delivered;
+  // until then delivered parts stay on their cards. Delivered shows one card per job.
+  const onBoard = rich.filter(x => x.loc !== 'cleared')
+  const jobAllDone = new Map()
+  onBoard.forEach(x => jobAllDone.set(x.job.id, (jobAllDone.get(x.job.id) ?? true) && x.stage?.key === 'done'))
+  const delivered = onBoard.filter(x => jobAllDone.get(x.job.id))
+  const deliveredGroups = groupByJob(delivered, { byVendor: false })
+  const active = onBoard.filter(x => !jobAllDone.get(x.job.id))
   const pool = active.filter(x => x.loc === 'pool' || (x.loc === 'vendor' && !x.vendor_id) || (x.loc === 'day' && !x.day))
   const inVendor = v => active.filter(x => x.loc === 'vendor' && x.vendor_id === v)
   const onDay = d => active.filter(x => x.loc === 'day' && x.day === d)
@@ -114,6 +119,9 @@ export default function Board() {
     if (target.delivered) {
       const done = stageByKey.done
       if (!done) return toast('There is no Delivered stage in Settings', 'error')
+      const jobIds = new Set(rich.filter(x => d.ids.includes(x.id)).map(x => x.job.id))
+      const rest = onBoard.filter(x => jobIds.has(x.job.id) && !d.ids.includes(x.id) && x.stage?.key !== 'done')
+      if (rest.length) toast(`Marked delivered. The job stays on the calendar until its other ${rest.length} part${rest.length === 1 ? ' is' : 's are'} delivered too.`)
       return moveItems(d.ids, { stage_id: done.id })
     }
     if (target.pool) return moveItems(d.ids, { loc: 'pool', vendor_id: null, day: null, slot: null })
@@ -298,7 +306,7 @@ export default function Board() {
           <p>• Click an empty slot (or the + between two) to add a <b>vendor stop</b>, a <b>custom</b> item or a <b>personal</b> item. Pick a color, a repeat, and notes. Click any stop or personal item to edit, recolor, duplicate or delete it.</p>
           <p>• Tick <b>All day</b> (or click the small + under the date) to put a stop or personal item at the top of the day, above the slots. Drag items in or out of that row.</p>
           <p>• <b>Issue</b> works like HOT: click a job and use <b>Mark issue</b> on a part. The job card shows a red ISSUE tag until it’s cleared. The driver and the job page see it too.</p>
-          <p>• Drag a job onto <b>Delivered</b> to mark all its parts delivered.</p>
+          <p>• Drag a job onto <b>Delivered</b> to mark its parts delivered. A job only moves to <b>Delivered</b> once <b>every</b> part of the job is delivered (even when it’s split into cards for different vendors); then it shows there as one card.</p>
           <p>• The driver sees stops and jobs in slot order, in your colors. He never sees Unassigned, personal items or maintenance reminders.</p>
           <p>• Grey wrench items are maintenance reminders from the Maintenance page.</p>
           <p>• The ☰ button at the top left hides the menu for more room; “Hide vendors” gives the days the full width.</p>

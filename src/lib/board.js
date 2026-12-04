@@ -78,17 +78,17 @@ export const vendDueOf = line => line?.vendor_due_date || null
   (Unassigned, a vendor, a day, Delivered) show as one card. So a job with parts for Tronic and
   QMF shows as two cards; a job whose parts are in different places shows in each.
 */
-export function groupByJob(list) {
+export function groupByJob(list, { byVendor = true } = {}) {
   const map = new Map()
   for (const x of list) {
-    const k = x.job.id + '|' + (x.line.vid || '')
+    const k = x.job.id + (byVendor ? '|' + (x.line.vid || '') : '')
     if (!map.has(k)) map.set(k, [])
     map.get(k).push(x)
   }
   return [...map.values()].map(items => {
     items.sort((a, b) => (a.line.created_at || '').localeCompare(b.line.created_at || '') || a.id.localeCompare(b.id))
     const slots = items.map(i => i.slot).filter(s => s != null)
-    return { key: items.map(i => i.id).sort().join('+'), jobId: items[0].job.id, job: items[0].job, vendorId: items[0].line.vid || null, items, ids: items.map(i => i.id), slot: slots.length ? Math.min(...slots) : null }
+    return { key: items.map(i => i.id).sort().join('+'), jobId: items[0].job.id, job: items[0].job, vendorId: byVendor ? items[0].line.vid || null : null, items, ids: items.map(i => i.id), slot: slots.length ? Math.min(...slots) : null }
   })
 }
 

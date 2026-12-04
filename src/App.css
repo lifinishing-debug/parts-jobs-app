@@ -857,3 +857,34 @@ table.grid tfoot td{font-weight:700;border-bottom:0;border-top:2px solid var(--b
 .pd2.jobsheet .pddues{white-space:nowrap;font-size:10.5px}
 .pd2.jobsheet .pddues span{display:inline-block;width:30px;color:#71717a;font-size:9px;text-transform:uppercase;font-weight:700}
 .pd2.jobsheet .pdamt{font-weight:700;margin-top:2px}
+
+/* ===== Job sheet: printed like the job page (landscape) ===== */
+@page jobsheet{size:letter landscape;margin:10mm}
+.jobsheet2{page:jobsheet;font-family:inherit;color:#202124;font-size:13px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.js-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px}
+.js-head h2{margin:0;font-size:22px;display:flex;align-items:center;gap:8px}
+.js-sub{color:#5f6368;margin-top:4px}
+.js-date{color:#5f6368;font-size:12px}
+.js-pill{font-size:11px;font-weight:700;border-radius:10px;padding:2px 9px;background:#e6f4ea;color:#137333}
+.js-pill.invoiced{background:#e8eaed;color:#3c4043}
+.js-issue{margin-left:6px;font-size:10px;font-weight:800;color:#fff;background:#d93025;border-radius:8px;padding:1px 6px}
+.jobsheet2 .pdhottag{border-radius:8px;border:0;background:#fde293;color:#594300;padding:1px 6px;font-size:10px}
+.js-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+.js-stats div{border:1px solid #dadce0;border-radius:8px;padding:8px 12px}
+.js-stats span{display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.5px;color:#5f6368;font-weight:700}
+.js-stats b{font-size:20px}
+.js-table{width:100%;border-collapse:collapse;font-size:12px}
+.js-table th{text-align:left;font-size:10.5px;text-transform:uppercase;letter-spacing:.4px;color:#5f6368;border-bottom:2px solid #dadce0;padding:6px 6px}
+.js-table th.num,.js-table td.num{text-align:right}
+.js-table td{border-bottom:1px solid #e8eaed;padding:7px 6px;vertical-align:top}
+.js-table tfoot td{font-weight:800;border-bottom:0;border-top:2px solid #dadce0}
+.js-part{display:flex;gap:8px;align-items:flex-start}
+.js-part .pdthumb,.js-nopic{width:36px;height:36px;border-radius:4px;flex:none}
+.js-nopic{background:#f1f3f4;border:1px solid #dadce0}
+.js-dues{display:flex;gap:8px;font-size:11px;color:#1864ab;margin-top:2px}
+.js-dues .v{color:#c92a2a}
+.js-notes{margin-top:14px;padding:10px 12px;background:#f8f9fa;border-radius:8px}
+.jobsheet2 .cc{color:#1864ab !important;font-weight:700}
+.jobsheet2 .vc{color:#c92a2a !important;font-weight:700}
+.jobsheet2 .mc{color:#2b8a3e !important;font-weight:700}
+@media print{ .jobsheet2 .cc{color:#1864ab !important} .jobsheet2 .vc{color:#c92a2a !important} .jobsheet2 .mc{color:#2b8a3e !important} }
