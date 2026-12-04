@@ -41,7 +41,7 @@ export function PartPanel({ id, level, onClose }) {
   return (
     <Drawer level={level} wide onClose={onClose}
       title={<span className="titlethumb"><Thumb photo={mainPhotoByPart[id]} size={44} /> Part {partNo(part)}</span>}
-      subtitle={<>{cust ? <a className="link" onClick={() => openPanel({ type: 'customer', id: cust.id })}>{cust.name}</a> : 'No customer'} · {part.finish || 'No finish set'} · Main vendor: {vend ? <a className="link" onClick={() => openPanel({ type: 'vendor', id: vend.id })}>{vend.name}</a> : 'none'}</>}
+      subtitle={<>{cust ? <a className="link" onClick={() => openPanel({ type: 'customer', id: cust.id })}>{cust.name}</a> : 'No customer'} · {part.finish || 'No finish set'}{part.material ? ` · Mat: ${part.material}` : ''} · Main vendor: {vend ? <a className="link" onClick={() => openPanel({ type: 'vendor', id: vend.id })}>{vend.name}</a> : 'none'}</>}
       footer={<>
         <button className="btn secondary" onClick={remove}><Icon name="trash" size={16} /> Delete</button>
         <div className="spacer" />
@@ -110,6 +110,7 @@ export function PartForm({ id, customerId, level, onClose, onSaved }) {
   const [f, setF] = useState({
     part_number: p?.part_number ?? '',
     rev: p?.rev ?? '',
+    material: p?.material ?? '',
     customer_id: p?.customer_id ?? customerId ?? '',
     finish: p?.finish ?? '',
     usual_partner_id: p?.usual_partner_id ?? '',
@@ -130,6 +131,7 @@ export function PartForm({ id, customerId, level, onClose, onSaved }) {
         ...f,
         part_number: f.part_number.trim(),
         rev: f.rev.trim() || null,
+        material: f.material.trim() || null,
         customer_id: f.customer_id || null,
         usual_partner_id: f.usual_partner_id || null,
         customer_price: n(f.customer_price),
@@ -165,6 +167,7 @@ export function PartForm({ id, customerId, level, onClose, onSaved }) {
           </select>
         </Field>
         <Field label="Finish spec"><FinishInput value={f.finish} options={finishesFrom(data)} onChange={v => setF({ ...f, finish: v })} /></Field>
+        <Field label="Material" hint="Optional. Prints under the finish on vendor POs, e.g. 6061."><input value={f.material} onChange={set('material')} placeholder="e.g. 6061-T6" /></Field>
         <Field label="Main vendor">
           <select value={f.usual_partner_id} onChange={set('usual_partner_id')}>
             <option value="">None</option>

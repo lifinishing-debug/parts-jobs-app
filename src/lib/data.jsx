@@ -41,10 +41,10 @@ export function DataProvider({ children }) {
   const reload = useCallback(async () => {
     try {
       const [customers, vendors, parts, jobs, lines, lots, photos, pos, finishes, stages, bitems, bentries, bdays, maint, settingsRows] = await Promise.all([
-        fetchAll('customers', `id, name, short_name, notes, ${CONTACT}, created_at`),
+        fetchAll('customers', `id, name, short_name, notes, terms_days, ${CONTACT}, created_at`),
         fetchAll('vendors', `id, name, short_name, notes, ${CONTACT}, created_at`),
-        fetchAll('parts', 'id, part_number, rev, finish, notes, customer_price, vendor_price, usual_partner_id, customer_id, created_at'),
-        fetchAll('jobs', 'id, job_number, customer_id, customer_po, partner_id, status, notes, customer_total, vendor_total, due_date, paper_date, created_at, updated_at'),
+        fetchAll('parts', 'id, part_number, rev, finish, material, notes, customer_price, vendor_price, usual_partner_id, customer_id, created_at'),
+        fetchAll('jobs', 'id, job_number, customer_id, customer_po, partner_id, status, notes, customer_total, vendor_total, due_date, paper_date, invoice_number, created_at, updated_at'),
         fetchAll('job_parts', 'id, job_id, part_id, quantity, customer_price, vendor_price, vendor_id, finish, hot, price_type, cost_type, vendor_lot_id, vendor_po_id, due_date, vendor_due_date, created_at'),
         fetchAll('job_vendor_lots', 'id, job_id, vendor_id, amount, note, po_id, created_at'),
         fetchAll('part_photos', 'id, part_id, storage_path, thumb_path, caption, is_main, created_at'),
@@ -328,6 +328,9 @@ export const api = {
   // Shared notes between the office and the driver
   async saveNotes(text, by) {
     check(await supabase.from('app_settings').update({ shared_notes: text, shared_notes_at: new Date().toISOString(), shared_notes_by: by }).eq('id', 1))
+  },
+  async setInvoiceNumber(id, v) {
+    check(await supabase.from('jobs').update({ invoice_number: v || null }).eq('id', id))
   },
   async saveSettings(fields) {
     check(await supabase.from('app_settings').update({ ...clean(fields), updated_at: new Date().toISOString() }).eq('id', 1))

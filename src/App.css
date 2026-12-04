@@ -765,3 +765,56 @@ table.grid tfoot td{font-weight:700;border-bottom:0;border-top:2px solid var(--b
 .drvjobpartstatus{font-size:11px;font-weight:700;border:1px solid;border-radius:10px;padding:1px 8px;white-space:nowrap}
 .drvstages.small{margin-top:8px}
 .drvstages.small .drvstage{min-height:34px;font-size:12px}
+
+/* ===== Paperwork (new look) ===== */
+.pd2{--brand:#ef4a23;--ink:#1f1f1f;--soft:#f4f4f5;font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;color:var(--ink);font-size:13px;display:flex;flex-direction:column;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pdhead2{display:flex;justify-content:space-between;align-items:flex-start;gap:24px}
+.pdbrand{display:flex;flex-direction:column;gap:8px}
+.pdlogo{width:230px;height:auto;display:block}
+.pdaddr2{font-size:12px;line-height:1.45;color:#333}
+.pdaddr2 b{font-size:13px;color:var(--ink)}
+.pdtitlebox{text-align:right;min-width:230px}
+.pdtitle2{font-size:30px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:var(--brand);line-height:1.05;margin-bottom:10px}
+.pdmeta2{margin-left:auto;border-collapse:collapse;font-size:12.5px}
+.pdmeta2 th{text-align:right;font-weight:700;text-transform:uppercase;font-size:10.5px;letter-spacing:.5px;color:#555;padding:3px 10px 3px 0;white-space:nowrap}
+.pdmeta2 td{text-align:left;padding:3px 0;min-width:110px}
+.pdrule{height:3px;background:linear-gradient(90deg,var(--brand),var(--brand) 60%,#2b2b2b 60%);margin:14px 0 18px;border-radius:2px}
+.pdtwo2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:18px}
+.pdbox2{background:var(--soft);border-left:4px solid var(--brand);padding:10px 14px;line-height:1.5;font-size:12.5px;border-radius:0 6px 6px 0}
+.pdlabel2{font-size:10.5px;text-transform:uppercase;letter-spacing:.6px;color:var(--brand);font-weight:800;margin-bottom:3px}
+.pdtable2{width:100%;border-collapse:collapse}
+.pdtable2 thead th{background:#2b2b2b;color:#fff;text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.5px;padding:8px 8px;font-weight:700}
+.pdtable2 thead th.num{text-align:right}
+.pdtable2 tbody td{padding:9px 8px;border-bottom:1px solid #e4e4e7;vertical-align:top}
+.pdtable2 tbody tr:nth-child(even) td{background:#fafafa}
+.pdtable2 .num{text-align:right;white-space:nowrap}
+.pdtable2 tfoot td{padding:9px 8px;font-weight:800;border-top:2px solid #2b2b2b}
+.pdpart b{font-size:13.5px}
+.pdspec{font-size:12px;color:#3f3f46;margin-top:2px}
+.pdpcs{font-weight:600;color:#3f3f46;margin-left:6px}
+.pdtotalrow{display:flex;justify-content:space-between;align-items:flex-start;margin-top:16px;gap:20px}
+.pdthanks{font-size:15px;font-weight:700;padding-top:10px}
+.pdtotalbox{display:flex;align-items:center;gap:22px;background:#2b2b2b;color:#fff;padding:12px 18px;border-radius:6px;border-left:6px solid var(--brand)}
+.pdtotalbox span{font-size:11px;text-transform:uppercase;letter-spacing:.6px;font-weight:700}
+.pdtotalbox b{font-size:20px}
+.pdsignrow{margin-top:56px;display:flex}
+.pdsignline{width:60%}
+.pdsignline span{display:block;border-bottom:1.5px solid #333;height:34px}
+.pdsignline label{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:#555;margin-top:5px;font-weight:700}
+.pdcert{margin-top:30px;text-align:center}
+.pdcerttext{font-size:16px;line-height:1.55;font-style:italic;max-width:560px;margin:0 auto 34px;padding:18px 22px;border-top:1px solid #e4e4e7;border-bottom:1px solid #e4e4e7}
+.pdcertsign{display:inline-flex;flex-direction:column;align-items:center;min-width:300px}
+.pdcertsign img{max-width:280px;max-height:90px;object-fit:contain;margin-bottom:-6px}
+.pdsigspace{height:70px}
+.pdsigline{width:300px;border-bottom:1.5px solid #333}
+.pdsigname{font-weight:700;margin-top:6px;font-size:14px}
+.pdsigtitle{font-size:12px;color:#555}
+.pdfoot{margin-top:auto;padding-top:28px;font-size:10.5px;color:#71717a;text-align:center;letter-spacing:.3px}
+.pd2 .pdthumb{width:52px;height:52px;border-radius:4px}
+.pd2.jobsheet .pdtable2 tfoot td{border-top:2px solid #2b2b2b}
+.invnum{width:110px;height:30px;border:1px solid #c4c7cc;border-radius:6px;padding:0 8px;margin-left:4px}
+@media print{ .pd2{min-height:calc(100vh - 2px)} }
+.sigbox{border:1px dashed #9aa0a6;border-radius:8px;min-height:120px;display:flex;align-items:center;justify-content:center;background:#fff;overflow:hidden}
+.sigbox img{max-height:140px;max-width:100%}
+.sigpad{width:100%;max-width:600px;aspect-ratio:600/180;touch-action:none;cursor:crosshair;background:#fff}
+.sigbtns{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}

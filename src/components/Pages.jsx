@@ -1,6 +1,6 @@
 import { partNo } from '../lib/partno'
 import { UsersCard } from './Login'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { api, useData } from '../lib/data'
 import { custAmt, vendAmt } from '../lib/calc'
 import { dateFmt, matches, money, money0, monthKey, monthLabel, pct, unit } from '../lib/format'
@@ -314,7 +314,8 @@ export function SettingsPage() {
     <>
       <div className="pagehead"><h1>Settings</h1><div className="spacer" />
         <HelpButton title="Settings help">
-          <p>• <b>Company info</b> prints at the top of all paperwork.</p>
+          <p>• <b>Company info</b> prints at the top of all paperwork, next to the logo.</p>
+          <p>• <b>Certificate signature</b> is the owner’s signature printed on every Certificate of Conformance. Draw it with the mouse or a finger, or upload a picture of it.</p>
           <p>• <b>Board stages</b> are the colors you pick for a part on the Calendar. Rename them, change the color, or add your own. New and Delivered can be renamed but not deleted.</p>
           <p>• <b>Short names</b> for finishes, customers and vendors keep the board and driver view compact. Paperwork always uses the full name.</p>
         </HelpButton>
@@ -336,6 +337,7 @@ export function SettingsPage() {
           <div style={{ marginTop: 18 }}><button className="btn primary" disabled={saving} onClick={save}>{saving ? 'Saving…' : 'Save settings'}</button></div>
         </div>
       </div>
+      <SignatureCard />
       <StagesCard />
       <FinishesCard />
       <UsersCard />
@@ -565,6 +567,78 @@ function PhonePagesCard() {
           </div>
         ))}
         <p className="muted small" style={{ margin: '10px 0 0' }}>These pages ask for a sign-in. Office accounts and driver/photos accounts can open them.</p>
+      </div>
+    </div>
+  )
+}
+
+/* The owner's signature for certificates: draw it or upload a picture. Stored as a small image. */
+function SignatureCard() {
+  const { settings, reload } = useData()
+  const { toast } = useUI()
+  const [name, setName] = useState(settings.signer_name || '')
+  const [title, setTitle] = useState(settings.signer_title || '')
+  const [sig, setSig] = useState(settings.signature || '')
+  const [drawing, setDrawing] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const canvas = useRef(null)
+  const pen = useRef(null)
+  const changed = sig !== (settings.signature || '') || name !== (settings.signer_name || '') || title !== (settings.signer_title || '')
+
+  const startDraw = () => {
+    setDrawing(true)
+    setTimeout(() => { const c = canvas.current; if (!c) return; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height) }, 0)
+  }
+  const pt = e => { const r = canvas.current.getBoundingClientRect(); return [(e.clientX - r.left) * (canvas.current.width / r.width), (e.clientY - r.top) * (canvas.current.height / r.height)] }
+  const down = e => { e.preventDefault(); canvas.current.setPointerCapture(e.pointerId); pen.current = pt(e) }
+  const move = e => {
+    if (!pen.current) return
+    const [x, y] = pt(e); const c = canvas.current.getContext('2d')
+    c.strokeStyle = '#0b1f4d'; c.lineWidth = 4; c.lineCap = 'round'; c.lineJoin = 'round'
+    c.beginPath(); c.moveTo(...pen.current); c.lineTo(x, y); c.stroke(); pen.current = [x, y]
+  }
+  const up = () => { pen.current = null }
+  const useDrawing = () => { setSig(canvas.current.toDataURL('image/png')); setDrawing(false) }
+  const upload = async e => {
+    const file = e.target.files?.[0]; e.target.value = ''
+    if (!file) return
+    const img = new Image()
+    img.onload = () => {
+      const w = Math.min(600, img.width), h = Math.round(img.height * w / img.width)
+      const c = document.createElement('canvas'); c.width = w; c.height = h
+      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.drawImage(img, 0, 0, w, h)
+      setSig(c.toDataURL('image/png')); URL.revokeObjectURL(img.src)
+    }
+    img.onerror = () => toast('That picture could not be opened. Try a PNG or JPG.', 'error')
+    img.src = URL.createObjectURL(file)
+  }
+  const save = async () => {
+    setSaving(true)
+    try { await api.saveSettings({ signature: sig || null, signer_name: name.trim() || null, signer_title: title.trim() || null }); await reload(); toast('Signature saved') }
+    catch (e) { toast('Could not save the signature: ' + e.message, 'error') }
+    setSaving(false)
+  }
+  return (
+    <div className="card" style={{ maxWidth: 720, marginTop: 16 }}>
+      <div className="cardhead">Certificate signature <span className="muted small" style={{ fontWeight: 400, marginLeft: 8 }}>Printed on every Certificate of Conformance</span></div>
+      <div style={{ padding: 20 }}>
+        <div className="sigbox">
+          {drawing
+            ? <canvas ref={canvas} width={600} height={180} className="sigpad" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} aria-label="Draw your signature here" />
+            : sig ? <img src={sig} alt="Saved signature" /> : <span className="muted">No signature yet</span>}
+        </div>
+        <div className="sigbtns">
+          {drawing
+            ? <><button className="btn primary small" onClick={useDrawing}>Use this signature</button><button className="btn secondary small" onClick={startDraw}>Clear</button><button className="btn ghost small" onClick={() => setDrawing(false)}>Cancel</button></>
+            : <><button className="btn secondary small" onClick={startDraw}>Draw signature</button>
+              <label className="btn secondary small">Upload a picture<input type="file" accept="image/*" hidden onChange={upload} /></label>
+              {sig && <button className="btn ghost small" onClick={() => setSig('')}>Remove</button>}</>}
+        </div>
+        <div className="formgrid" style={{ marginTop: 14 }}>
+          <Field label="Name under the signature"><input value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Dan Paturzo" /></Field>
+          <Field label="Title"><input value={title} onChange={e => setTitle(e.target.value)} placeholder="e.g. President" /></Field>
+        </div>
+        <div style={{ marginTop: 16 }}><button className="btn primary" disabled={!changed || saving || drawing} onClick={save}>{saving ? 'Saving…' : 'Save signature'}</button></div>
       </div>
     </div>
   )

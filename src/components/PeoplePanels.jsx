@@ -201,6 +201,7 @@ function ContactForm({ kind, id, level, onClose, onSaved }) {
   const { toast } = useUI()
   const keys = ['name', 'contact_name', 'phone', 'address', 'city', 'state', 'zip', 'notes']
   const [f, setF] = useState(Object.fromEntries(keys.map(k => [k, rec?.[k] ?? ''])))
+  const [terms, setTerms] = useState(String(rec?.terms_days ?? 30))
   const [emails, setEmails] = useState(() => { const l = rec ? emailsOf(rec).map(e => ({ email: e.email, label: e.label || '' })) : []; return l.length ? l : [{ email: '', label: '' }] })
   const setEmail = (i, k) => e => setEmails(es => es.map((x, j) => (j === i ? { ...x, [k]: e.target.value } : x)))
   const moveEmail = i => setEmails(es => { const n = [...es]; [n[i - 1], n[i]] = [n[i], n[i - 1]]; return n })
@@ -213,7 +214,7 @@ function ContactForm({ kind, id, level, onClose, onSaved }) {
     setSaving(true)
     try {
       const list = emails.map(e => ({ email: e.email.trim(), label: e.label.trim() })).filter(e => e.email)
-      const saved = await (isCust ? api.saveCustomer : api.saveVendor)(id, { ...f, emails: list, email: list[0]?.email || null })
+      const saved = await (isCust ? api.saveCustomer : api.saveVendor)(id, { ...f, emails: list, email: list[0]?.email || null, ...(isCust ? { terms_days: Number(terms) } : {}) })
       await data.reload()
       toast(`${saved.name} saved`)
       onClose()
@@ -252,6 +253,14 @@ function ContactForm({ kind, id, level, onClose, onSaved }) {
           <Field label="State"><input value={f.state} onChange={set('state')} maxLength={20} /></Field>
           <Field label="ZIP"><input value={f.zip} onChange={set('zip')} inputMode="numeric" /></Field>
         </div>
+        {isCust && (
+          <Field label="Payment terms" hint="Sets the due date on invoices.">
+            <select value={terms} onChange={e => setTerms(e.target.value)}>
+              <option value="0">Due on receipt</option>
+              {[15, 30, 45, 60, 90].map(n => <option key={n} value={n}>Net {n}</option>)}
+            </select>
+          </Field>
+        )}
         <Field label="Notes" full><textarea value={f.notes} onChange={set('notes')} placeholder={isCust ? 'Billing notes, receiving hours…' : 'Turnaround, minimums, what they do…'} /></Field>
       </div>
       <p className="muted small">{isCust ? 'This address prints on invoices and packing lists.' : 'This address and contact print on vendor POs.'}</p>

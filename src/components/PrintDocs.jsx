@@ -9,31 +9,64 @@ const paperDay = d => (d ? parse(d) : new Date()).toLocaleDateString('en-US')
 import { addressLines, HotTag, Icon, Thumb, useUI } from './ui'
 
 const DOCS = [
-  { key: 'packing', title: 'Packing List', prices: false, to: 'Ship to' },
-  { key: 'cert', title: 'Certificate of Conformance', prices: false, to: 'Customer', note: 'This certifies that the above parts have been processed according to specifications.' },
-  { key: 'invoice', title: 'Invoice', prices: true, to: 'Bill to' },
+  { key: 'packing', title: 'Packing List', to: 'Ship to' },
+  { key: 'cert', title: 'Certificate of Conformance', to: 'Customer' },
+  { key: 'invoice', title: 'Invoice', to: 'Bill to' },
 ]
+export const CERT_TEXT = 'We hereby certify that all work is to all specification and all purchase order requirements.'
 
-function CompanyHead({ settings, title, sub }) {
+/* Letterhead: logo + our address on the left, the document title and its numbers on the right */
+function CompanyHead({ settings, title, meta = [], sub }) {
   return (
-    <div className="pdhead">
-      <div>
-        <div className="pdco">{settings.company_name || 'Long Island Finishing'}</div>
-        <div className="pdaddr">
-          {addressLines(settings).map(x => <div key={x}>{x}</div>)}
-          {(settings.phone || settings.email) && <div>{[settings.phone, settings.email].filter(Boolean).join(' · ')}</div>}
+    <>
+      <div className="pdhead2">
+        <div className="pdbrand">
+          <img className="pdlogo" src="/brand/lif-logo.jpg" alt={settings.company_name || 'Long Island Finishing'} />
+          <div className="pdaddr2">
+            <b>{settings.company_name || 'Long Island Finishing Inc.'}</b>
+            {addressLines(settings).map(x => <div key={x}>{x}</div>)}
+            {settings.phone && <div>{settings.phone}</div>}
+            {settings.email && <div>{settings.email}</div>}
+          </div>
+        </div>
+        <div className="pdtitlebox">
+          <div className="pdtitle2">{title}</div>
+          {meta.length > 0 && (
+            <table className="pdmeta2"><tbody>
+              {meta.filter(([, v]) => v !== null && v !== undefined && v !== '').map(([k, v]) => <tr key={k}><th>{k}</th><td>{v}</td></tr>)}
+            </tbody></table>
+          )}
+          {sub}
         </div>
       </div>
-      <div style={{ textAlign: 'right' }}><div className="pdtitle">{title}</div>{sub}</div>
-    </div>
+      <div className="pdrule" />
+    </>
   )
 }
 
-function AddressBox({ label, r }) {
-  if (!r) return <div className="pdbox"><div className="pdlabel">{label}</div>—</div>
+function DocFoot({ settings }) {
+  return <div className="pdfoot">{[settings.company_name || 'Long Island Finishing Inc.', settings.phone, settings.email].filter(Boolean).join('  ·  ')}</div>
+}
+
+/* Part cell: number + rev in bold; finish, material and notes under it */
+function PartCell({ p, l, withNotes = true }) {
+  const finish = l.finish || p?.finish
   return (
-    <div className="pdbox">
-      <div className="pdlabel">{label}</div>
+    <td className="pdpart">
+      <b>{partNo(p)}</b>
+      {finish && <div className="pdspec">{finish}</div>}
+      {p?.material && <div className="pdspec">Mat: {p.material}</div>}
+      {withNotes && p?.notes && <div className="pdpartnote">{p.notes}</div>}
+    </td>
+  )
+}
+const addDaysIso = (d, n) => { const x = d ? parse(d) : new Date(); x.setDate(x.getDate() + n); return iso(x) }
+
+function AddressBox({ label, r }) {
+  if (!r) return <div className="pdbox2"><div className="pdlabel2">{label}</div>—</div>
+  return (
+    <div className="pdbox2">
+      <div className="pdlabel2">{label}</div>
       <b>{r.name}</b>
       {r.contact_name && <div>Attn: {r.contact_name}</div>}
       {addressLines(r).map(x => <div key={x}>{x}</div>)}
@@ -47,30 +80,90 @@ function CustomerDoc({ doc, job, jobLines, date }) {
   const { customerById, partById, settings } = useData()
   const cust = customerById[job.customer_id]
   const total = jobLines.reduce((s, l) => s + custAmt(l), 0)
+  const pcs = jobLines.reduce((s, l) => s + (Number(l.quantity) || 0), 0)
+  const terms = Number(cust?.terms_days ?? 30)
+  const meta = doc.key === 'invoice'
+    ? [['Invoice #', job.invoice_number || job.job_number], ['Date', paperDay(date)], ['Due date', paperDay(addDaysIso(date, terms))], ['Terms', terms ? `Net ${terms}` : 'Due on receipt']]
+    : [['Date', paperDay(date)], ['Job #', job.job_number], ['Customer PO', job.customer_po]]
   return (
-    <div className="printdoc">
-      <CompanyHead settings={settings} title={doc.title} sub={<><div>Job {job.job_number}</div><div>{paperDay(date)}</div></>} />
-      <div className="pdtwo">
+    <div className="printdoc pd2">
+      <CompanyHead settings={settings} title={doc.title} meta={meta} />
+      <div className="pdtwo2">
         <AddressBox label={doc.to} r={cust} />
-        <div className="pdbox"><div className="pdlabel">Reference</div><div>Customer PO: <b>{job.customer_po || '—'}</b></div><div>Our job #: <b>{job.job_number}</b></div></div>
+        <div className="pdbox2">
+          <div className="pdlabel2">Reference</div>
+          <div>Customer PO: <b>{job.customer_po || '—'}</b></div>
+          {doc.key !== 'invoice' && <div>Our job #: <b>{job.job_number}</b></div>}
+          <div>{jobLines.length} {jobLines.length === 1 ? 'line' : 'lines'} · {pcs.toLocaleString()} pcs</div>
+        </div>
       </div>
-      <table className="pdtable">
-        <thead><tr><th>Part</th><th>Finish</th><th className="num">Qty</th>{doc.prices && <><th className="num">Price</th><th className="num">Amount</th></>}</tr></thead>
-        <tbody>
-          {jobLines.map(l => {
-            const p = partById[l.part_id]
-            return (
-              <tr key={l.id}>
-                <td>{partNo(p)}</td><td>{l.finish || p?.finish || '—'}</td>
-                <td className="num">{l.quantity?.toLocaleString()}</td>
-                {doc.prices && <><td className="num">{l.price_type === 'lot' ? `Lot (${l.quantity?.toLocaleString()} pcs)` : unit(l.customer_price)}</td><td className="num">{money(custAmt(l))}</td></>}
-              </tr>
-            )
-          })}
-        </tbody>
-        {doc.prices && <tfoot><tr><td colSpan="4" className="num">Total</td><td className="num">{money(total)}</td></tr></tfoot>}
-      </table>
-      {doc.note && <div className="pdnote">{doc.note}<div className="pdsign">Signed ______________________ &nbsp; Date __________</div></div>}
+
+      {doc.key === 'invoice' && (
+        <table className="pdtable2">
+          <thead><tr><th>Description</th><th className="num">Qty</th><th className="num">Rate</th><th className="num">Amount</th></tr></thead>
+          <tbody>
+            {jobLines.map(l => {
+              const p = partById[l.part_id]
+              const lot = l.price_type === 'lot'
+              return (
+                <tr key={l.id}>
+                  <td className="pdpart"><b>{partNo(p)}</b> <span className="pdpcs">{l.quantity?.toLocaleString()} pcs</span>
+                    {(l.finish || p?.finish) && <div className="pdspec">{l.finish || p?.finish}</div>}
+                    {job.customer_po && <div className="pdspec">PO# {job.customer_po}</div>}
+                  </td>
+                  <td className="num">{lot ? 1 : l.quantity?.toLocaleString()}</td>
+                  <td className="num">{lot ? money(l.customer_price) : unit(l.customer_price)}</td>
+                  <td className="num">{money(custAmt(l))}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      )}
+      {doc.key === 'invoice' && (
+        <div className="pdtotalrow">
+          <div className="pdthanks">Thank you for your business!</div>
+          <div className="pdtotalbox"><span>Balance due</span><b>{money(total)}</b></div>
+        </div>
+      )}
+
+      {doc.key !== 'invoice' && (
+        <table className="pdtable2">
+          <thead><tr><th>Part</th><th className="num">Qty</th></tr></thead>
+          <tbody>
+            {jobLines.map(l => {
+              const p = partById[l.part_id]
+              return (
+                <tr key={l.id}>
+                  <PartCell p={p} l={l} withNotes={false} />
+                  <td className="num">{l.quantity?.toLocaleString()}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+          <tfoot><tr><td className="num">Total pieces</td><td className="num">{pcs.toLocaleString()}</td></tr></tfoot>
+        </table>
+      )}
+
+      {doc.key === 'packing' && (
+        <div className="pdsignrow">
+          <div className="pdsignline"><span /><label>Received by</label></div>
+        </div>
+      )}
+
+      {doc.key === 'cert' && (
+        <div className="pdcert">
+          <p className="pdcerttext">{CERT_TEXT}</p>
+          <div className="pdcertsign">
+            {settings.signature ? <img src={settings.signature} alt="Signature" /> : <div className="pdsigspace" />}
+            <div className="pdsigline" />
+            <div className="pdsigname">{settings.signer_name || ' '}</div>
+            {settings.signer_title && <div className="pdsigtitle">{settings.signer_title}</div>}
+            <div className="pdsigtitle">{settings.company_name || 'Long Island Finishing Inc.'}</div>
+          </div>
+        </div>
+      )}
+      <DocFoot settings={settings} />
     </div>
   )
 }
@@ -83,18 +176,18 @@ function JobSheet({ job, jobLines, date }) {
   const vt = jobLines.reduce((s, l) => s + vendAmt(l), 0)
   const d = x => (x ? paperDay(x) : '')
   return (
-    <div className="printdoc jobsheet">
-      <CompanyHead settings={settings} title="Job Sheet" sub={<><div>Job <b>{job.job_number}</b>{job.status === 'invoiced' ? ' · Invoiced' : ' · Open'}</div><div>{paperDay(date)}</div></>} />
-      <div className="pdtwo">
+    <div className="printdoc pd2 jobsheet">
+      <CompanyHead settings={settings} title="Job Sheet" meta={[['Job #', <b key="j">{job.job_number}</b>], ['Status', job.status === 'invoiced' ? 'Invoiced' : 'Open'], ['Date', paperDay(date)]]} />
+      <div className="pdtwo2">
         <AddressBox label="Customer" r={cust} />
-        <div className="pdbox"><div className="pdlabel">Reference</div>
+        <div className="pdbox2"><div className="pdlabel2">Reference</div>
           <div>Customer PO: <b>{job.customer_po || '—'}</b></div>
           <div>Our job #: <b>{job.job_number}</b></div>
           <div>Received: {dateFmt(job.created_at)}</div>
           <div>Parts: {jobLines.length} lines · {jobLines.reduce((s, l) => s + (l.quantity || 0), 0).toLocaleString()} pcs</div>
         </div>
       </div>
-      <table className="pdtable">
+      <table className="pdtable2">
         <thead><tr><th style={{ width: 54 }}></th><th>Part</th><th>Finish</th><th className="num">Qty</th><th>Cust due</th><th>Vendor</th><th>Vendor due</th>
           <><th className="num">Cust price</th><th className="num">Amount</th><th className="num">Vendor cost</th><th className="num">Vendor amt</th></></tr></thead>
         <tbody>
@@ -106,7 +199,7 @@ function JobSheet({ job, jobLines, date }) {
               <tr key={l.id}>
                 <td>{ph && <img className="pdthumb" src={ph.thumb_path || ph.storage_path} alt="" />}</td>
                 <td><b>{partNo(p)}</b>{l.hot && <span className="pdhottag">HOT</span>}{p?.notes && <div className="pdpartnote">{p.notes}</div>}</td>
-                <td>{l.finish || p?.finish || '—'}</td>
+                <td>{l.finish || p?.finish || '—'}{p?.material && <div className="pdpartnote">Mat: {p.material}</div>}</td>
                 <td className="num">{l.quantity?.toLocaleString()}</td>
                 <td>{d(l.due_date || job.due_date)}</td>
                 <td>{vendorById[l.vid]?.name || '—'}{po ? <div className="pdpartnote">PO {po.po_number}</div> : null}</td>
@@ -135,7 +228,12 @@ export default function PrintPanel({ jobId, sheet, onClose }) {
   const [pick, setPick] = useState(sheet ? { sheet: true, packing: false, cert: false, invoice: false } : { sheet: false, packing: true, cert: true, invoice: true })
   const job = jobById[jobId]
   const [date, setDate] = useState(job?.paper_date || today())
+  const [invNum, setInvNum] = useState(job?.invoice_number || '')
   if (!job) return null
+  const saveInvNum = async () => {
+    if ((job.invoice_number || '') === invNum.trim()) return
+    try { await api.setInvoiceNumber(job.id, invNum.trim()); await reload() } catch (e) { toast('Could not save the invoice #: ' + e.message, 'error') }
+  }
   const jobLines = lines.filter(l => l.job_id === jobId).sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
   const chosen = DOCS.filter(d => pick[d.key])
   const any = chosen.length || pick.sheet
@@ -146,6 +244,7 @@ export default function PrintPanel({ jobId, sheet, onClose }) {
     try { await api.setPaperDate(job.id, v); await reload() } catch (e) { toast('Could not save the date: ' + e.message, 'error') }
   }
   const print = async () => {
+    await saveInvNum()
     if (job.paper_date !== date) { try { await api.setPaperDate(job.id, date) } catch { /* the date still prints */ } }
     // Printing the invoice marks the job as invoiced (Reopen on the job undoes it)
     if (pick.invoice && job.status === 'open') {
@@ -165,6 +264,7 @@ export default function PrintPanel({ jobId, sheet, onClose }) {
             <label key={d.key} className="check"><input type="checkbox" checked={pick[d.key]} onChange={e => setPick({ ...pick, [d.key]: e.target.checked })} /> {d.title}</label>
           ))}
           <label className="check">Date on paperwork <input type="date" value={date} onChange={e => changeDate(e.target.value)} /></label>
+          {pick.invoice && <label className="check">Invoice # <input className="invnum" value={invNum} placeholder={job.job_number} onChange={e => setInvNum(e.target.value)} onBlur={saveInvNum} /></label>}
           <div className="spacer" />
           {pick.invoice && job.status === 'open' && <span className="muted small">Printing marks the job invoiced</span>}
           <button className="btn primary" disabled={!any} onClick={print}><Icon name="print" size={16} /> Print</button>
@@ -177,22 +277,17 @@ export default function PrintPanel({ jobId, sheet, onClose }) {
   )
 }
 
-/* The printed vendor PO. Shows our job # on each line, never the customer's name or PO. */
-function PoDoc({ poNum, vendor, rows, lot, total, settings, partById, mainPhotoByPart, jobById, status, date }) {
-  const jobNums = [...new Set(rows.map(l => jobById[l.job_id]?.job_number).filter(Boolean))]
+/* The printed vendor PO. Never shows our job #, the customer's name or the customer's PO. */
+function PoDoc({ poNum, vendor, rows, lot, total, settings, partById, mainPhotoByPart, status, date }) {
   return (
-    <div className="printdoc">
-      <CompanyHead settings={settings} title="Purchase Order" sub={<>
-        <div className="pdponum">PO # {poNum || <span className="muted">assigned when created</span>}{status === 'void' && ' (VOID)'}</div>
-        <div>{paperDay(date)}</div>
-        {jobNums.length > 0 && <div>Our job{jobNums.length > 1 ? 's' : ''}: {jobNums.join(', ')}</div>}
-      </>} />
-      <div className="pdtwo">
+    <div className="printdoc pd2">
+      <CompanyHead settings={settings} title="Purchase Order" meta={[['PO #', <b key="p">{poNum || 'assigned when created'}{status === 'void' ? ' (VOID)' : ''}</b>], ['PO date', paperDay(date)]]} />
+      <div className="pdtwo2">
         <AddressBox label="Vendor" r={vendor} />
-        <div className="pdbox"><div className="pdlabel">Ship to / return to</div><b>{settings.company_name || 'Long Island Finishing'}</b>{addressLines(settings).map(x => <div key={x}>{x}</div>)}</div>
+        <div className="pdbox2"><div className="pdlabel2">Ship to / return to</div><b>{settings.company_name || 'Long Island Finishing Inc.'}</b>{addressLines(settings).map(x => <div key={x}>{x}</div>)}{settings.phone && <div>{settings.phone}</div>}</div>
       </div>
-      <table className="pdtable potable">
-        <thead><tr><th style={{ width: 64 }}></th><th>Our job</th><th>Part</th><th>Finish</th><th className="num">Qty</th><th>Due</th><th className="num">Vendor Cost</th><th className="num">Amount</th></tr></thead>
+      <table className="pdtable2 potable">
+        <thead><tr><th style={{ width: 58 }}></th><th>Part / finish</th><th className="num">Qty</th><th>Due</th><th className="num">Rate</th><th className="num">Amount</th></tr></thead>
         <tbody>
           {rows.map(l => {
             const p = partById[l.part_id]
@@ -201,9 +296,7 @@ function PoDoc({ poNum, vendor, rows, lot, total, settings, partById, mainPhotoB
             return (
               <tr key={l.id}>
                 <td>{ph && <img className="pdthumb" src={ph.thumb_path || ph.storage_path} alt="" />}</td>
-                <td>{jobById[l.job_id]?.job_number}</td>
-                <td><b>{partNo(p)}</b>{p?.notes && <div className="pdpartnote">{p.notes}</div>}</td>
-                <td>{l.finish || p?.finish || '—'}</td>
+                <PartCell p={p} l={l} />
                 <td className="num">{l.quantity?.toLocaleString()}</td>
                 <td>{l.vendor_due_date ? paperDay(l.vendor_due_date) : ''}</td>
                 <td className="num">{inLot ? 'In lot' : l.cost_type === 'lot' ? `Lot (${l.quantity?.toLocaleString()} pcs)` : unit(l.vendor_price)}</td>
@@ -214,13 +307,14 @@ function PoDoc({ poNum, vendor, rows, lot, total, settings, partById, mainPhotoB
           {lot && (
             <tr className="pdlotrow">
               <td></td>
-              <td colSpan="6">Lot charge for the parts marked “In lot”{lot.note ? ` (${lot.note})` : ''}</td>
+              <td colSpan="4">Lot charge for the parts marked “In lot”{lot.note ? ` (${lot.note})` : ''}</td>
               <td className="num">{money(lot.amount)}</td>
             </tr>
           )}
         </tbody>
-        <tfoot><tr><td colSpan="7" className="num">PO total</td><td className="num">{money(total)}</td></tr></tfoot>
       </table>
+      <div className="pdtotalrow"><div /><div className="pdtotalbox"><span>PO total</span><b>{money(total)}</b></div></div>
+      <DocFoot settings={settings} />
     </div>
   )
 }
