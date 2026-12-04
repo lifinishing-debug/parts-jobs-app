@@ -230,7 +230,7 @@ export default function Board() {
   const poNum = l => (l.vendor_po_id ? data.pos.find(p => p.id === l.vendor_po_id)?.po_number : null)
   const groupPo = g => { const ps = [...new Set(g.items.map(i => poNum(i.line)).filter(Boolean))]; return ps.length === 1 ? ps[0] : ps.length ? `${ps.length} POs` : null }
 
-  const JobCard = ({ g, compact }) => {
+  const JobCard = ({ g, compact, inVendor }) => {
     const L = groupLook(g)
     const hot = g.items.some(i => i.line.hot)
     const issue = g.items.some(i => i.line.issue)
@@ -239,8 +239,8 @@ export default function Board() {
       <button className={'gcard' + (L.mixed ? ' mixed' : '') + (menu?.key === g.key ? ' on' : '')} draggable onDragStart={startDrag('group', g)}
         onClick={e => { setEditor(null); setMenu(menu?.key === g.key ? null : { key: g.key, ids: g.ids, rect: e.currentTarget.getBoundingClientRect() }) }}
         style={{ background: L.bg, color: L.fg, borderColor: L.border, borderStyle: L.style }}
-        title={jobLabel(g, data, { withPo: true }) + ' · ' + L.name}>
-        <span className="gtext">{jobLabel(g, data, { compact })}</span>
+        title={jobLabel(g, data, { withPo: true, withVendor: true }) + ' · ' + L.name}>
+        <span className="gtext">{jobLabel(g, data, { compact, withVendor: !inVendor })}</span>
         {po && <span className="bpo">PO {po}</span>}
         {issue && <IssueTag />}
         {hot && <HotTag />}
@@ -265,7 +265,7 @@ export default function Board() {
     return (
       <section key={v.id} className="gvendor" onDragOver={allow} onDrop={onDrop({ vendor: v.id })}>
         <div className="gvendorhead"><b title={v.name}>{vendorShort(v)}</b><em>{list.length || ''}</em></div>
-        {list.map(g => <JobCard key={g.key} g={g} />)}
+        {list.map(g => <JobCard key={g.key} g={g} inVendor />)}
         {!list.length && <span className="gdrop">Drop jobs here</span>}
       </section>
     )
@@ -292,7 +292,8 @@ export default function Board() {
         <HelpButton title="Calendar help">
           <p>• The calendar shows <b>jobs</b>. New jobs land in <b>Unassigned</b>. Drag a job to a vendor or a day; all its parts go with it.</p>
           <p>• Click a job to set the status of <b>each part</b>, or use <b>Set all parts to</b>. The job’s color is the status of its part that is <b>furthest behind</b> (in the order set in Settings), so it only changes once every part has moved on. Issue is first in that order, so one part with an issue shows the whole job as Issue.</p>
-          <p>• To send one part somewhere else, click the job and use the box under that part (Unassigned or a vendor). The job then shows in both places, each card holding only the parts that are there.</p>
+          <p>• A job gets <b>one card per vendor</b>: if its parts go to Tronic and QMF, it shows as two cards (“→ Tronic”, “→ QMF”), each holding only that vendor’s parts. Set the vendor on each part in the job.</p>
+          <p>• To send one part somewhere else, click the card and use the box under that part (Unassigned or a vendor). The job then shows in both places, each card holding only the parts that are there.</p>
           <p>• Drag anything anywhere. Dropping on a filled slot, or on the thin line between two, slides the others down. Empty slots stay as spacing.</p>
           <p>• Click an empty slot (or the + between two) to add a <b>vendor stop</b>, a <b>custom</b> item or a <b>personal</b> item. Pick a color, a repeat, and notes. Click any stop or personal item to edit, recolor, duplicate or delete it.</p>
           <p>• Tick <b>All day</b> (or click the small + under the date) to put a stop or personal item at the top of the day, above the slots. Drag items in or out of that row.</p>

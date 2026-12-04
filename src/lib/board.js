@@ -74,20 +74,21 @@ export const custDueOf = (line, job) => line?.due_date || job?.due_date || null
 export const vendDueOf = line => line?.vendor_due_date || null
 
 /*
-  Jobs on the calendar. Parts of the same job that are in the same place (Unassigned, a vendor,
-  a day, Delivered) show as one job card. A job whose parts are in different places shows in each.
+  Jobs on the calendar. Parts of the same job, going to the same vendor, in the same place
+  (Unassigned, a vendor, a day, Delivered) show as one card. So a job with parts for Tronic and
+  QMF shows as two cards; a job whose parts are in different places shows in each.
 */
 export function groupByJob(list) {
   const map = new Map()
   for (const x of list) {
-    const k = x.job.id
+    const k = x.job.id + '|' + (x.line.vid || '')
     if (!map.has(k)) map.set(k, [])
     map.get(k).push(x)
   }
-  return [...map.entries()].map(([jobId, items]) => {
+  return [...map.values()].map(items => {
     items.sort((a, b) => (a.line.created_at || '').localeCompare(b.line.created_at || '') || a.id.localeCompare(b.id))
     const slots = items.map(i => i.slot).filter(s => s != null)
-    return { key: items.map(i => i.id).sort().join('+'), jobId, job: items[0].job, items, ids: items.map(i => i.id), slot: slots.length ? Math.min(...slots) : null }
+    return { key: items.map(i => i.id).sort().join('+'), jobId: items[0].job.id, job: items[0].job, vendorId: items[0].line.vid || null, items, ids: items.map(i => i.id), slot: slots.length ? Math.min(...slots) : null }
   })
 }
 
@@ -101,10 +102,12 @@ export function groupLook(g) {
 }
 
 // "York: Job 1088 · 3 parts · 12/4" (a single-part job keeps the part's own label)
-export function jobLabel(g, data, { compact = false, withPo = false } = {}) {
-  if (g.items.length === 1) return partLabel(g.items[0].line, data, { withJob: !compact, withPart: !compact, withPo })
+export function jobLabel(g, data, { compact = false, withPo = false, withVendor = false } = {}) {
+  const v = withVendor && g.vendorId ? data.vendorById[g.vendorId] : null
+  const to = v ? ` → ${vendorShort(v)}` : ''
+  if (g.items.length === 1) return partLabel(g.items[0].line, data, { withJob: !compact, withPart: !compact, withPo }) + to
   const cust = data.customerById[g.job.customer_id]
   const dues = g.items.map(i => custDueOf(i.line, g.job)).filter(Boolean).sort()
   const pcs = g.items.reduce((s, i) => s + (Number(i.line.quantity) || 0), 0)
-  return [`${cust ? cust.short_name || cust.name : 'No customer'}:`, `Job ${g.job.job_number}`, `${g.items.length} parts`, compact ? '' : `${pcs.toLocaleString()} pcs`, dues[0] ? md(dues[0]) : ''].filter(Boolean).join(' ')
+  return [`${cust ? cust.short_name || cust.name : 'No customer'}:`, `Job ${g.job.job_number}`, `${g.items.length} parts`, compact ? '' : `${pcs.toLocaleString()} pcs`, dues[0] ? md(dues[0]) : ''].filter(Boolean).join(' ') + to
 }

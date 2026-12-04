@@ -71,7 +71,7 @@ export default function Driver() {
       <div className={'drvrow tap' + (L.mixed ? ' mixed' : '')} role="button" tabIndex={0} onClick={() => setOpenJob(g.ids)} style={{ background: L.bg, color: L.fg, borderColor: L.border, borderStyle: L.style }}>
         <Thumb photo={mainPhotoByPart[g.items[0].line.part_id]} size={44} />
         <div className="drvtext">
-          <b>{jobLabel(g, data)}</b>
+          <b>{jobLabel(g, data, { withVendor: tab !== 'vendors' })}</b>
           <small>{L.name}{L.differs ? ' (parts differ, tap to see)' : ''}</small>
         </div>
         {g.items.some(i => i.line.issue) && <IssueTag />}
