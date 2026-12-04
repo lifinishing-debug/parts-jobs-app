@@ -497,10 +497,13 @@ function JobPopup({ g, data, poNum, customer, onStage, onStageAll, onHot, onIssu
           const vd = vendDueOf(it.line)
           const v = data.vendorById[it.line.vendor_id]
           const where = it.loc === 'vendor' ? it.vendor_id : it.loc === 'pool' ? 'pool' : ''
+          const S0 = stageLook(it.stage)
+          const stripe = S0.bg.toLowerCase() === '#ffffff' || S0.bg.toLowerCase() === '#fff' ? S0.border : S0.bg
           return (
-            <div key={it.id} className="gjobpart">
+            <div key={it.id} className="gjobpart" style={{ borderColor: stripe, borderLeftColor: stripe }}>
               <div className="gjobparthead">
                 <b>{partNo(part) || '—'}</b>
+                <span className="gpartstatus" style={{ background: S0.bg, color: S0.fg, borderColor: S0.border, borderStyle: S0.style }}>{it.stage?.name}</span>
                 <span className="muted small">{it.line.quantity?.toLocaleString()} pcs{v ? ` · ${vendorShort(v)}` : ''}{poNum(it.line) ? ` · PO ${poNum(it.line)}` : ''}{vd ? ` · vendor due ${md(vd)}` : ''}</span>
                 {it.line.issue && <IssueTag />}
                 {it.line.hot && <HotTag />}

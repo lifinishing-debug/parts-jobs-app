@@ -179,7 +179,7 @@ export default function Driver() {
                 const part = data.partById[x.line.part_id]
                 const S0 = stageLook(x.stage)
                 return (
-                  <div key={x.id} className="drvjobpart">
+                  <div key={x.id} className="drvjobpart" style={{ borderColor: S0.bg.toLowerCase() === '#ffffff' || S0.bg.toLowerCase() === '#fff' ? S0.border : S0.bg }}>
                     <button className="drvjobparthead" onClick={() => setOpen(x.id)}>
                       <Thumb photo={mainPhotoByPart[x.line.part_id]} size={40} />
                       <span><b>{partNo(part)}</b><small>{x.line.quantity?.toLocaleString()} pcs · {x.line.finish || part?.finish || ''}</small></span>
