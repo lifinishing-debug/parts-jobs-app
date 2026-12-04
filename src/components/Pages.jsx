@@ -1,3 +1,4 @@
+import { UsersCard } from './Login'
 import { useEffect, useMemo, useState } from 'react'
 import { api, useData } from '../lib/data'
 import { custAmt, vendAmt } from '../lib/calc'
@@ -336,6 +337,7 @@ export function SettingsPage() {
       </div>
       <StagesCard />
       <FinishesCard />
+      <UsersCard />
       <PhonePagesCard />
       <PhotoShrinkCard />
       <ShortNamesCard kind="customers" />
@@ -561,7 +563,7 @@ function PhonePagesCard() {
             <span className="muted small" style={{ flexBasis: '100%', marginLeft: 122 }}>{d}</span>
           </div>
         ))}
-        <p className="muted small" style={{ margin: '10px 0 0' }}>Until login is added, anyone with these links can open them.</p>
+        <p className="muted small" style={{ margin: '10px 0 0' }}>These pages ask for a sign-in. Office accounts and driver/photos accounts can open them.</p>
       </div>
     </div>
   )

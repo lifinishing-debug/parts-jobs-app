@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { api, useData } from '../lib/data'
 import { matches } from '../lib/format'
 import { HelpButton, Icon } from './ui'
+import { AccountButton } from './Login'
 
 /*
   Photo helper (phone). Only finds parts and adds or deletes their photos.
@@ -32,6 +33,7 @@ export default function PhotoHelper() {
         {job ? <button className="phback" onClick={() => setJobId(null)} aria-label="Back"><Icon name="back" /></button> : null}
         <b>{job ? `Job ${job.job_number}` : 'LIF Photos'}</b>
         <div className="spacer" />
+        <AccountButton here="photos" compact />
         <HelpButton title="Photos help">
           <p>• <b>Parts</b> shows every part on an open job. Type a part number or customer to find any part. <b>By job</b> lets you pick a job first.</p>
           <p>• Tap <b>Take photo</b> to use the camera, or <b>Choose photos</b> to pick from the phone’s pictures. Photos are made smaller automatically before they upload.</p>

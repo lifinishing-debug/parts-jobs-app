@@ -12,6 +12,8 @@ import Board from './components/Board'
 import Driver from './components/Driver'
 import PhotoHelper from './components/PhotoHelper'
 import MaintenancePage, { MaintenanceForm } from './components/Maintenance'
+import { AuthProvider, useAuth } from './lib/auth'
+import { AccountButton, FieldHome, LoginScreen, NoAccess, SetupScreen } from './components/Login'
 import './App.css'
 
 const NAV = [
@@ -35,9 +37,19 @@ const PANELS = {
 const DRIVER_UI = { toast: () => {}, openPanel: () => {}, closeTop: () => {}, showJob: () => {} }
 
 export default function App() {
+  return <AuthProvider><Gate /></AuthProvider>
+}
+
+/* Nothing shows until you're signed in. Office: everything. Driver/photos accounts: those two pages. */
+function Gate() {
+  const { ready, session, profile, setupNeeded } = useAuth()
   const path = typeof window !== 'undefined' ? window.location.pathname.replace(/\/+$/, '') : ''
+  if (!ready) return <div className="authpage"><div className="loading">Loading…</div></div>
+  if (!session) return setupNeeded ? <SetupScreen /> : <LoginScreen />
+  if (!profile || !profile.active) return <NoAccess />
   if (path === '/driver') return <DataProvider><UIContext.Provider value={DRIVER_UI}><Driver /></UIContext.Provider></DataProvider>
   if (path === '/photos') return <DataProvider><UIContext.Provider value={DRIVER_UI}><PhotoHelper /></UIContext.Provider></DataProvider>
+  if (profile.role !== 'office') return <FieldHome />
   return <DataProvider><Shell /></DataProvider>
 }
 
@@ -100,7 +112,7 @@ function Shell() {
             </div>
           ))}
           <div className={'navitem navsettings' + (page === 'settings' ? ' active' : '')} onClick={() => go('settings')}><Icon name="settings" /> Settings</div>
-          <div className="navfoot">Companion Tool</div>
+          <div className="navfoot"><AccountButton here="office" /></div>
         </aside>
         <div className="navscrim" onClick={() => setNavOpen(false)} />
 

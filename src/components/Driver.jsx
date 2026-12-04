@@ -5,6 +5,7 @@ import { entryLook, partLabel, stageLook, vendDueOf, vendorShort } from '../lib/
 import { HelpButton, HotTag, Thumb } from './ui'
 import DatePickerButton from './DatePicker'
 import SharedNotes, { LiveDot } from './SharedNotes'
+import { AccountButton } from './Login'
 
 /*
   Driver view (phone). Shows stops and parts in slot order for a day, and what is at each vendor.
@@ -69,6 +70,7 @@ export default function Driver() {
         <div className="spacer" />
         <LiveDot />
         <SharedNotes who="Driver" />
+        <AccountButton here="driver" compact />
         <HelpButton title="Driver help">
           <p>• <b>Schedule</b> shows your stops for the chosen day, in order. Light blue is a stop; parts show in the color the office gave them.</p>
           <p>• Tap the week button to open a month calendar and pick any day (days with stops have a dot). Use ‹ › to move a week at a time, then tap a day.</p>
