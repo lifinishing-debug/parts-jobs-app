@@ -16,7 +16,7 @@ export const useAuth = () => useContext(AuthContext)
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(undefined) // undefined = still checking
   const [profile, setProfile] = useState(undefined)
-  const [setupNeeded, setSetupNeeded] = useState(null)
+  const [setupNeeded, setSetupNeeded] = useState(null) // false, 'first' or 'recovery'
   const userId = session?.user?.id || null
 
   useEffect(() => {
@@ -36,7 +36,7 @@ export function AuthProvider({ children }) {
     if (session === undefined) return
     if (!userId) {
       setProfile(null)
-      supabase.rpc('setup_needed').then(({ data, error }) => setSetupNeeded(error ? false : !!data))
+      supabase.rpc('setup_state').then(({ data, error }) => setSetupNeeded(error ? false : data || false))
       return
     }
     setProfile(undefined)

@@ -55,7 +55,8 @@ export function LoginScreen() {
 }
 
 export function SetupScreen() {
-  const { signIn, setupDone } = useAuth()
+  const { signIn, setupDone, setupNeeded } = useAuth()
+  const recovery = setupNeeded === 'recovery'
   const [display, setDisplay] = useState('')
   const [login, setLogin] = useState('')
   const [touched, setTouched] = useState(false)
@@ -80,7 +81,10 @@ export function SetupScreen() {
     } catch (x) { setErr(x.message); setBusy(false) }
   }
   return (
-    <AuthFrame title="First-time setup" sub="No accounts exist yet. Create the first office account (it can see and change everything). You’ll add the others from Settings.">
+    <AuthFrame title={recovery ? 'Account recovery' : 'First-time setup'}
+      sub={recovery
+        ? 'The recovery switch is on. Create a new office account here, then use Settings → Users to set new passwords for everyone else. This screen closes once the account is made.'
+        : 'No accounts exist yet. Create the first office account (it can see and change everything). You’ll add the others from Settings.'}>
       <form onSubmit={submit} className="authform">
         <label htmlFor="su-name">Your name</label>
         <input id="su-name" value={display} onChange={e => setDisplay(e.target.value)} placeholder="e.g. Dan Smith" autoFocus />

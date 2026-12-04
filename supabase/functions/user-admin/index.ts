@@ -1,6 +1,7 @@
 // user-admin: creates and manages sign-in accounts for the Companion Tool.
 // Runs with the service key (server side only). Callers:
-//   setup        – anyone, but ONLY while no account exists yet (first office account)
+//   setup        – anyone, but ONLY while no account exists yet, or while the recovery switch
+//                  (table login_recovery, set by the Supabase account owner) is on
 //   list/create/update/set_password – signed-in office users only
 // Sign-in is by name: the name is turned into a private address <name>@login.lifinishing.com
 // that is never emailed.
@@ -67,14 +68,19 @@ Deno.serve(async req => {
 
   try {
     if (action === 'setup') {
+      // Allowed only when no account exists yet, or the recovery switch is on
       const { count } = await admin.from('profiles').select('id', { count: 'exact', head: true })
-      if ((count ?? 0) > 0) return fail('Setup is already done. Sign in instead.', 403)
+      const { data: rec } = await admin.from('login_recovery').select('open').eq('id', 1).maybeSingle()
+      const recovery = (count ?? 0) > 0 && !!rec?.open
+      if ((count ?? 0) > 0 && !recovery) return fail('Setup is already done. Sign in instead.', 403)
       const username = cleanName(body.username)
       const display_name = String(body.display_name || '').trim()
       if (!validName(username)) return fail('Sign-in name: 2–30 letters or numbers.')
       if (!display_name) return fail('Enter your name.')
       if (!validPw(body.password)) return fail('Password must be at least 8 characters.')
-      return reply({ user: await createAccount(username, display_name, 'office', body.password as string) })
+      const user = await createAccount(username, display_name, 'office', body.password as string)
+      if (recovery) await admin.from('login_recovery').update({ open: false, updated_at: new Date().toISOString() }).eq('id', 1)
+      return reply({ user })
     }
 
     const me = await caller(req)
