@@ -81,7 +81,7 @@ export const Stat = ({ k, v, color, s }) => (
 export const Empty = ({ children }) => <div className="emptyrow">{children}</div>
 
 export const HotTag = () => <span className="hottag"><Icon name="flame" size={12} /> HOT</span>
-export const IssueTag = () => <span className="issuetag">! ISSUE</span>
+export const IssueTag = () => <span className="issuetag">ISSUE</span>
 
 /* Small square photo of a part (its main photo), or a blank box */
 export function Thumb({ photo, size = 36, onClick }) {

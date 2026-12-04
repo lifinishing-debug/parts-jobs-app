@@ -177,7 +177,7 @@ function JobDetail({ job, onBack }) {
                         <td className="num">{grouped ? <span className="muted">in lot</span> : <span className="vc">{money(vendAmt(l))}</span>}</td>
                         <td className="num mc">{grouped ? <span className="muted">see lot</span> : money(custAmt(l) - vendAmt(l))}</td>
                         <td className="rowacts" onClick={e => e.stopPropagation()}>
-                          <button className={'iconbtn issuebtn' + (l.issue ? ' on' : '')} title={l.issue ? 'Clear issue' : 'Mark issue'} onClick={() => run(() => api.updateLine(l.id, { issue: !l.issue }), l.issue ? 'Issue cleared' : 'Marked as an issue')}>!</button>
+                          <button className={'iconbtn issuebtn' + (l.issue ? ' on' : '')} title={l.issue ? 'Clear issue' : 'Mark issue'} onClick={() => run(() => api.updateLine(l.id, { issue: !l.issue }), l.issue ? 'Issue cleared' : 'Marked as an issue')}>Issue</button>
                           <button className={'iconbtn hotbtn' + (l.hot ? ' on' : '')} title={l.hot ? 'Remove HOT' : 'Mark HOT'} onClick={() => run(() => api.updateLine(l.id, { hot: !l.hot }), l.hot ? 'No longer HOT' : 'Marked HOT')}><Icon name="flame" size={16} /></button>
                           <button className="iconbtn" title="Remove line" onClick={() => removeLine(l)}><Icon name="trash" size={16} /></button>
                         </td>

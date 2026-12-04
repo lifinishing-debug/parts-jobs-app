@@ -838,3 +838,4 @@ table.grid tfoot td{font-weight:700;border-bottom:0;border-top:2px solid var(--b
 .gjobparthead .hottag,.gjobparthead .issuetag{order:1}
 .gstages .bstage.cur{outline:3px solid #1a73e8;outline-offset:1px}
 .drvjobpart{border-width:2px;border-left-width:8px}
+.issuebtn{font-size:11px !important;font-weight:800;width:auto !important;padding:0 6px}

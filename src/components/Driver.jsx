@@ -253,7 +253,7 @@ export default function Driver() {
                 })}
               </div>
               <button className={'drvissue' + (x.line.issue ? ' on' : '')} disabled={saving} onClick={async () => { setSaving(true); try { await api.setLineIssue(x.line.id, !x.line.issue); await data.reload() } catch (e) { alert('Could not save: ' + e.message) } setSaving(false) }}>
-                {x.line.issue ? '✓ Issue marked — tap to clear' : '! Mark an issue with this part'}
+                {x.line.issue ? '✓ Issue marked — tap to clear' : 'Mark an issue with this part'}
               </button>
               {pics.length > 0 && <>
                 <div className="drvlbl">Photos</div>
