@@ -7,7 +7,7 @@ import { FinishInput, Icon, PriceInput, Thumb, useUI } from './ui'
 import { DueButton } from './DatePicker'
 
 export const blankLine = () => ({
-  key: Math.random().toString(36).slice(2), part_id: '', quantity: '1', finish: '', hot: false,
+  key: Math.random().toString(36).slice(2), part_id: '', quantity: '1', finish: '', hot: false, issue: false,
   price_type: 'each', customer_price: '', vendor_id: '', cost_type: 'each', vendor_price: '', due_date: '', vendor_due_date: '',
 })
 
@@ -19,6 +19,7 @@ export const toRow = l => ({
   vendor_id: l.vendor_id || null,
   finish: (l.finish || '').trim() || null,
   hot: !!l.hot,
+  issue: !!l.issue,
   price_type: l.price_type || 'each',
   cost_type: l.cost_type === 'lot' ? 'lot' : 'each',
   due_date: l.due_date || null,
@@ -86,8 +87,9 @@ export default function LineEditor({ lines, setLines, customerId }) {
             <div className="field span2"><label>Vendor Cost</label>
               <PriceInput type={l.cost_type} onType={v => update(l.key, { cost_type: v })} value={l.vendor_price} onValue={v => update(l.key, { vendor_price: v })} />
             </div>
-            <div className="field"><label>Rush</label>
+            <div className="field"><label>Rush / issue</label>
               <label className={'hotcheck' + (l.hot ? ' on' : '')}><input type="checkbox" checked={!!l.hot} onChange={e => update(l.key, { hot: e.target.checked })} /> <Icon name="flame" size={14} /> HOT</label>
+              <label className={'issuecheck' + (l.issue ? ' on' : '')}><input type="checkbox" checked={!!l.issue} onChange={e => update(l.key, { issue: e.target.checked })} /> Issue</label>
             </div>
             <div className="field"><label>Vendor due</label><DueButton className="field" value={l.vendor_due_date || null} onChange={v => update(l.key, { vendor_due_date: v })} label="" empty="Pick a date" /></div>
             <div className="field"><label>Vendor Amt</label><div className="readval vc">{money(vendAmt({ ...l, quantity: parseInt(l.quantity) || 0 }))}</div></div>

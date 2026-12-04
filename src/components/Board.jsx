@@ -4,7 +4,7 @@ import { api, useData } from '../lib/data'
 import { addDays, dow, isWeekend, longDay, md, occursOn, parse, repeatLabel, repeatOptions, today, weekDays, weekStart } from '../lib/dates'
 import { custDueOf, entryLook, GCOLORS, groupByJob, groupLook, jobLabel, MAINT, PERSONAL, stageLook, STOP, vendDueOf, vendorShort } from '../lib/board'
 import { money0 } from '../lib/format'
-import { Confirm, HelpButton, HotTag, Icon, useUI } from './ui'
+import { Confirm, HelpButton, HotTag, Icon, IssueTag, useUI } from './ui'
 import DatePickerButton from './DatePicker'
 import SharedNotes, { LiveDot } from './SharedNotes'
 
@@ -207,6 +207,9 @@ export default function Board() {
   /* ---------- jobs (each card = the parts of one job in one place) ---------- */
   const setStage = (it, st) => moveItem(it.id, { stage_id: st.id })
   const setStageAll = (g, st) => moveItems(g.ids, { stage_id: st.id })
+  const toggleIssue = async it => {
+    try { await api.setLineIssue(it.line.id, !it.line.issue); reload(); toast(it.line.issue ? 'Issue cleared' : 'Marked as an issue') } catch (e) { fail(e) }
+  }
   const toggleHot = async it => {
     try { await api.setLineHot(it.line.id, !it.line.hot); reload(); toast(it.line.hot ? 'No longer HOT' : 'Marked HOT everywhere') } catch (e) { fail(e) }
   }
@@ -230,6 +233,7 @@ export default function Board() {
   const JobCard = ({ g, compact }) => {
     const L = groupLook(g)
     const hot = g.items.some(i => i.line.hot)
+    const issue = g.items.some(i => i.line.issue)
     const po = groupPo(g)
     return (
       <button className={'gcard' + (L.mixed ? ' mixed' : '') + (menu?.key === g.key ? ' on' : '')} draggable onDragStart={startDrag('group', g)}
@@ -238,6 +242,7 @@ export default function Board() {
         title={jobLabel(g, data, { withPo: true }) + ' · ' + L.name}>
         <span className="gtext">{jobLabel(g, data, { compact })}</span>
         {po && <span className="bpo">PO {po}</span>}
+        {issue && <IssueTag />}
         {hot && <HotTag />}
         {L.mixed && <span className="gbars" aria-hidden="true">{L.bars.map((c, i) => <i key={i} style={{ background: c }} />)}</span>}
       </button>
@@ -291,6 +296,7 @@ export default function Board() {
           <p>• Drag anything anywhere. Dropping on a filled slot, or on the thin line between two, slides the others down. Empty slots stay as spacing.</p>
           <p>• Click an empty slot (or the + between two) to add a <b>vendor stop</b>, a <b>custom</b> item or a <b>personal</b> item. Pick a color, a repeat, and notes. Click any stop or personal item to edit, recolor, duplicate or delete it.</p>
           <p>• Tick <b>All day</b> (or click the small + under the date) to put a stop or personal item at the top of the day, above the slots. Drag items in or out of that row.</p>
+          <p>• <b>Issue</b> works like HOT: click a job and use <b>Mark issue</b> on a part. The job card shows a red ISSUE tag until it’s cleared. The driver and the job page see it too.</p>
           <p>• Drag a job onto <b>Delivered</b> to mark all its parts delivered.</p>
           <p>• The driver sees stops and jobs in slot order, in your colors. He never sees Unassigned, personal items or maintenance reminders.</p>
           <p>• Grey wrench items are maintenance reminders from the Maintenance page.</p>
@@ -305,7 +311,7 @@ export default function Board() {
         <b>Unassigned</b>
         {groupByJob(pool).map(g => <div key={g.key} className="gpoolitem"><JobCard g={g} /></div>)}
         {!pool.length && <span className="muted small">nothing waiting</span>}
-        <div className="glegend">{legend.map(l => <span key={l.name}><i style={{ background: l.bg, borderColor: l.border, borderStyle: l.style }} />{l.name}</span>)}<span><i className="hoti" />HOT</span></div>
+        <div className="glegend">{legend.map(l => <span key={l.name}><i style={{ background: l.bg, borderColor: l.border, borderStyle: l.style }} />{l.name}</span>)}<span><i className="hoti" />HOT</span><span><i className="issuei" />Issue</span></div>
       </section>
 
       <div className={'gbody' + (side ? '' : ' noside')}>
@@ -411,7 +417,7 @@ export default function Board() {
       {menuGroup && (
         <Popover rect={menu.rect} onClose={() => setMenu(null)} width={420}>
           <JobPopup g={menuGroup} data={data} poNum={poNum} customer={customerById[menuGroup.job.customer_id]}
-            onStage={setStage} onStageAll={s => setStageAll(menuGroup, s)} onHot={toggleHot}
+            onStage={setStage} onStageAll={s => setStageAll(menuGroup, s)} onHot={toggleHot} onIssue={toggleIssue}
             onEditLine={it => { setMenu(null); openPanel({ type: 'edit-line', lineId: it.line.id }) }}
             onJob={() => { setMenu(null); showJob(menuGroup.job.id) }}
             onSend={(it, where) => { setMenu(m => { const ids = m.ids.filter(x => x !== it.id); return ids.length ? { ...m, ids } : null }); return moveItem(it.id, where === 'pool' ? { loc: 'pool', vendor_id: null, day: null, slot: null } : { loc: 'vendor', vendor_id: where, day: null, slot: null }) }}
@@ -469,7 +475,7 @@ function Popover({ rect, onClose, width, children }) {
 }
 
 /* Job pop-up: set each part's status (or all at once); the job's color follows its parts */
-function JobPopup({ g, data, poNum, customer, onStage, onStageAll, onHot, onEditLine, onJob, onSend, onPool }) {
+function JobPopup({ g, data, poNum, customer, onStage, onStageAll, onHot, onIssue, onEditLine, onJob, onSend, onPool }) {
   const { stages, vendors } = data
   const L = groupLook(g)
   const dues = g.items.map(i => custDueOf(i.line, g.job)).filter(Boolean).sort()
@@ -495,6 +501,7 @@ function JobPopup({ g, data, poNum, customer, onStage, onStageAll, onHot, onEdit
               <div className="gjobparthead">
                 <b>{partNo(part) || '—'}</b>
                 <span className="muted small">{it.line.quantity?.toLocaleString()} pcs{v ? ` · ${vendorShort(v)}` : ''}{poNum(it.line) ? ` · PO ${poNum(it.line)}` : ''}{vd ? ` · vendor due ${md(vd)}` : ''}</span>
+                {it.line.issue && <IssueTag />}
                 {it.line.hot && <HotTag />}
               </div>
               <div className="gstages small">
@@ -512,6 +519,7 @@ function JobPopup({ g, data, poNum, customer, onStage, onStageAll, onHot, onEdit
                     {vendors.map(x => <option key={x.id} value={x.id}>{vendorShort(x)}</option>)}
                   </select>
                 )}
+                <button className={'btn ghost small' + (it.line.issue ? ' issueon' : '')} onClick={() => onIssue(it)}>{it.line.issue ? 'Clear issue' : 'Mark issue'}</button>
                 <button className="btn ghost small" onClick={() => onHot(it)}>{it.line.hot ? 'Remove HOT' : 'Mark HOT'}</button>
                 <button className="btn ghost small" onClick={() => onEditLine(it)}>Edit line</button>
               </div>

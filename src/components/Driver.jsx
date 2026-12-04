@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { api, useData } from '../lib/data'
 import { addDays, dow, isWeekend, longDay, md, occursOn, today, weekDays, weekStart } from '../lib/dates'
 import { entryLook, groupByJob, groupLook, jobLabel, partLabel, stageLook, vendDueOf, vendorShort } from '../lib/board'
-import { HelpButton, HotTag, Thumb } from './ui'
+import { HelpButton, HotTag, IssueTag, Thumb } from './ui'
 import DatePickerButton from './DatePicker'
 import SharedNotes, { LiveDot } from './SharedNotes'
 import { AccountButton } from './Login'
@@ -56,6 +56,7 @@ export default function Driver() {
           <b>{partLabel(x.line, data, { withJob: false })}</b>
           <small>{x.stage?.key === 'done' ? '✓ ' : ''}{L.name}</small>
         </div>
+        {x.line.issue && <IssueTag />}
         {x.line.hot && <HotTag />}
         <span className="drvchev" aria-hidden="true">›</span>
       </div>
@@ -73,6 +74,7 @@ export default function Driver() {
           <b>{jobLabel(g, data)}</b>
           <small>{L.name}{L.differs ? ' (parts differ, tap to see)' : ''}</small>
         </div>
+        {g.items.some(i => i.line.issue) && <IssueTag />}
         {g.items.some(i => i.line.hot) && <HotTag />}
         <span className="drvchev" aria-hidden="true">›</span>
         {L.mixed && <span className="gbars" aria-hidden="true">{L.bars.map((c, i) => <i key={i} style={{ background: c }} />)}</span>}
@@ -105,7 +107,8 @@ export default function Driver() {
           <p>• Tap a part to see its details and photos. Tap a photo to see it larger.</p>
           <p>• Tap a stop to see its description. You can add to it or change it.</p>
           <p>• <b>Notes</b> is a notepad shared with the office. A dot means the office wrote something new.</p>
-          <p>• You can change a part’s status, a stop’s description and the shared notes. Call the office for anything else.</p>
+          <p>• If something is wrong with a part, open it and tap <b>Mark an issue</b>. A red ISSUE tag shows for you and the office until it’s cleared.</p>
+          <p>• You can change a part’s status, mark an issue, a stop’s description and the shared notes. Call the office for anything else.</p>
         </HelpButton>
       </header>
 
@@ -224,7 +227,7 @@ export default function Driver() {
           <div className="drvsheetwrap" onClick={() => setOpen(null)}>
             <div className="drvsheet" onClick={e => e.stopPropagation()} role="dialog" aria-label="Part details">
               <div className="drvsheethead">
-                <b>{partNo(part)}</b>{x.line.hot && <HotTag />}
+                <b>{partNo(part)}</b>{x.line.issue && <IssueTag />}{x.line.hot && <HotTag />}
                 <div className="spacer" />
                 <button className="phback" onClick={() => setOpen(null)} aria-label="Close">×</button>
               </div>
@@ -249,6 +252,9 @@ export default function Driver() {
                   )
                 })}
               </div>
+              <button className={'drvissue' + (x.line.issue ? ' on' : '')} disabled={saving} onClick={async () => { setSaving(true); try { await api.setLineIssue(x.line.id, !x.line.issue); await data.reload() } catch (e) { alert('Could not save: ' + e.message) } setSaving(false) }}>
+                {x.line.issue ? '✓ Issue marked — tap to clear' : '! Mark an issue with this part'}
+              </button>
               {pics.length > 0 && <>
                 <div className="drvlbl">Photos</div>
                 <div className="phgrid">

@@ -167,7 +167,7 @@ export function PartForm({ id, customerId, level, onClose, onSaved }) {
           </select>
         </Field>
         <Field label="Finish spec"><FinishInput value={f.finish} options={finishesFrom(data)} onChange={v => setF({ ...f, finish: v })} /></Field>
-        <Field label="Material" hint="Optional. Prints under the finish on vendor POs, e.g. 6061."><input value={f.material} onChange={set('material')} placeholder="e.g. 6061-T6" /></Field>
+        <Field label="Material" hint="Optional. Prints under the finish on vendor POs. Manage the list in Settings."><FinishInput value={f.material} options={data.materials.map(m => m.name)} onChange={v => setF({ ...f, material: v })} placeholder="Choose or type a material" onAdd={n => api.addMaterial(n)} listName="materials" /></Field>
         <Field label="Main vendor">
           <select value={f.usual_partner_id} onChange={set('usual_partner_id')}>
             <option value="">None</option>

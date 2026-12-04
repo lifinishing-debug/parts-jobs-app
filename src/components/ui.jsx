@@ -81,6 +81,7 @@ export const Stat = ({ k, v, color, s }) => (
 export const Empty = ({ children }) => <div className="emptyrow">{children}</div>
 
 export const HotTag = () => <span className="hottag"><Icon name="flame" size={12} /> HOT</span>
+export const IssueTag = () => <span className="issuetag">! ISSUE</span>
 
 /* Small square photo of a part (its main photo), or a blank box */
 export function Thumb({ photo, size = 36, onClick }) {
@@ -90,7 +91,7 @@ export function Thumb({ photo, size = 36, onClick }) {
 }
 
 /* Finish picker: always shows the whole list when opened, narrows as you type, can add a new finish to the list */
-export function FinishInput({ value, onChange, options, placeholder = 'Choose or type a finish' }) {
+export function FinishInput({ value, onChange, options, placeholder = 'Choose or type a finish', onAdd = n => api.addFinish(n), listName = 'finishes' }) {
   const { reload } = useData()
   const [open, setOpen] = useState(false)
   const [typed, setTyped] = useState(false)
@@ -115,7 +116,7 @@ export function FinishInput({ value, onChange, options, placeholder = 'Choose or
           {list.map(o => (
             <div key={o} className={'comboitem' + (o.toLowerCase() === q ? ' on' : '')} onMouseDown={e => { e.preventDefault(); onChange(o); setOpen(false) }}>{o}</div>
           ))}
-          {isNew && <div className="comboitem new" onMouseDown={async e => { e.preventDefault(); setOpen(false); try { await api.addFinish(value); await reload() } catch { /* already in list */ } }}>+ Add “{value.trim()}” to the finishes list</div>}
+          {isNew && <div className="comboitem new" onMouseDown={async e => { e.preventDefault(); setOpen(false); try { await onAdd(value); await reload() } catch { /* already in list */ } }}>+ Add “{value.trim()}” to the {listName} list</div>}
         </div>
       )}
     </div>

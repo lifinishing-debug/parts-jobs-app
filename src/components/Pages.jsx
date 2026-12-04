@@ -316,6 +316,7 @@ export function SettingsPage() {
         <HelpButton title="Settings help">
           <p>• <b>Company info</b> prints at the top of all paperwork, next to the logo.</p>
           <p>• <b>Certificate signature</b> is the owner’s signature printed on every Certificate of Conformance. Draw it with the mouse or a finger, or upload a picture of it.</p>
+          <p>• <b>Materials</b> is the list you pick from in the Material box on parts (e.g. 6061). Material prints under the finish on vendor POs and paperwork.</p>
           <p>• <b>Board stages</b> are the colors you pick for a part on the Calendar. Rename them, change the color, or add your own. New and Delivered can be renamed but not deleted.</p>
           <p>• <b>Short names</b> for finishes, customers and vendors keep the board and driver view compact. Paperwork always uses the full name.</p>
         </HelpButton>
@@ -340,6 +341,7 @@ export function SettingsPage() {
       <SignatureCard />
       <StagesCard />
       <FinishesCard />
+      <MaterialsCard />
       <UsersCard />
       <PhonePagesCard />
       <PhotoShrinkCard />
@@ -639,6 +641,73 @@ function SignatureCard() {
           <Field label="Title"><input value={title} onChange={e => setTitle(e.target.value)} placeholder="e.g. President" /></Field>
         </div>
         <div style={{ marginTop: 16 }}><button className="btn primary" disabled={!changed || saving || drawing} onClick={save}>{saving ? 'Saving…' : 'Save signature'}</button></div>
+      </div>
+    </div>
+  )
+}
+
+/* Add, rename and remove materials. These fill the Material picker on parts. */
+function MaterialsCard() {
+  const { materials, parts, reload } = useData()
+  const { toast } = useUI()
+  const [newName, setNewName] = useState('')
+  const [edit, setEdit] = useState(null) // { id, old, name }
+  const taken = (name, id) => materials.some(x => x.id !== id && x.name.trim().toLowerCase() === name.trim().toLowerCase())
+  const used = name => parts.filter(p => (p.material || '').trim().toLowerCase() === name.trim().toLowerCase()).length
+  const run = async (fn, msg) => {
+    try { await fn(); await reload(); toast(msg) }
+    catch (e) { toast('Something went wrong: ' + e.message, 'error') }
+  }
+  const add = () => {
+    const n = newName.trim()
+    if (!n) return
+    if (taken(n)) { toast('That material is already on the list', 'error'); return }
+    run(async () => { await api.addMaterial(n); setNewName('') }, `Added “${n}”`)
+  }
+  const rename = () => {
+    const n = edit.name.trim()
+    if (!n || n === edit.old) { setEdit(null); return }
+    if (taken(n, edit.id)) { toast('That material is already on the list', 'error'); return }
+    const c = used(edit.old)
+    if (c && !confirm(`Rename “${edit.old}” to “${n}”? ${c} part(s) using it will be updated too.`)) return
+    run(async () => { await api.renameMaterial(edit.id, edit.old, n); setEdit(null) }, 'Material renamed')
+  }
+  const remove = x => {
+    const c = used(x.name)
+    if (!confirm(`Remove “${x.name}” from the list?${c ? ` ${c} part(s) still use it and will keep it.` : ''}`)) return
+    run(() => api.deleteMaterial(x.id), 'Material removed from the list')
+  }
+  return (
+    <div className="card" style={{ maxWidth: 720, marginTop: 16 }}>
+      <div className="cardhead">Materials <span className="muted small" style={{ fontWeight: 400, marginLeft: 8 }}>The list you pick from in the Material box on parts</span></div>
+      <div style={{ padding: '14px 20px 20px' }}>
+        <div className="withbtn" style={{ marginBottom: 14 }}>
+          <input className="plaininput" value={newName} onChange={e => setNewName(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') add() }} placeholder="New material, e.g. 6061-T6" />
+          <button className="btn primary" disabled={!newName.trim()} onClick={add}><Icon name="plus" size={16} /> Add</button>
+        </div>
+        <table className="grid">
+          <thead><tr><th>Material</th><th className="num">Parts</th><th></th></tr></thead>
+          <tbody>
+            {materials.map(x => (
+              <tr key={x.id}>
+                <td>
+                  {edit?.id === x.id
+                    ? <input className="plaininput" autoFocus value={edit.name} onChange={e => setEdit({ ...edit, name: e.target.value })} onKeyDown={e => { if (e.key === 'Enter') rename(); if (e.key === 'Escape') setEdit(null) }} />
+                    : x.name}
+                </td>
+                <td className="num">{used(x.name)}</td>
+                <td className="rowacts">
+                  {edit?.id === x.id
+                    ? <><button className="btn primary small" onClick={rename}>Save</button><button className="btn secondary small" onClick={() => setEdit(null)}>Cancel</button></>
+                    : <><button className="iconbtn" title="Rename" onClick={() => setEdit({ id: x.id, old: x.name, name: x.name })}><Icon name="edit" size={16} /></button>
+                       <button className="iconbtn" title="Remove from list" onClick={() => remove(x)}><Icon name="trash" size={16} /></button></>}
+                </td>
+              </tr>
+            ))}
+            {!materials.length && <tr><td colSpan="3"><Empty>No materials yet. Add your first one above.</Empty></td></tr>}
+          </tbody>
+        </table>
+        <p className="muted small" style={{ marginTop: 10 }}>Renaming a material updates the parts that use it. Removing one only takes it off the list.</p>
       </div>
     </div>
   )

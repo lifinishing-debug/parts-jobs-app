@@ -4,7 +4,7 @@ import { api, useData } from '../lib/data'
 import { custAmt, vendAmt } from '../lib/calc'
 import { dateFmt, matches, money, money0, pct, unit } from '../lib/format'
 import { DueButton } from './DatePicker'
-import { Empty, HelpButton, HotTag, Icon, Pill, Stat, Thumb, useUI } from './ui'
+import { Empty, HelpButton, HotTag, IssueTag, Icon, Pill, Stat, Thumb, useUI } from './ui'
 
 export default function JobsPage({ selectedId, setSelectedId, filter, setFilter }) {
   const { jobs, customerById, lines, partById, hotJobs } = useData()
@@ -114,7 +114,7 @@ function JobDetail({ job, onBack }) {
       <div className="dhead">
         <button className="iconbtn backbtn" onClick={onBack} aria-label="Back to list"><Icon name="back" /></button>
         <div style={{ minWidth: 0 }}>
-          <h2>Job {job.job_number} <Pill status={job.status} /> {jobLines.some(l => l.hot) && <HotTag />}</h2>
+          <h2>Job {job.job_number} <Pill status={job.status} /> {jobLines.some(l => l.hot) && <HotTag />} {jobLines.some(l => l.issue) && <IssueTag />}</h2>
           <div className="sub">
             {cust ? <a className="link" onClick={() => openPanel({ type: 'customer', id: cust.id })}>{cust.name}</a> : 'No customer'} · PO {job.customer_po || 'none'} · Created {dateFmt(job.created_at)}
           </div>
@@ -159,7 +159,7 @@ function JobDetail({ job, onBack }) {
                           <span className="partcell">
                             <Thumb photo={mainPhotoByPart[l.part_id]} size={32} onClick={e => { e.stopPropagation(); openPanel({ type: 'part', id: l.part_id }) }} />
                             <span>
-                              <a className="link" onClick={e => { e.stopPropagation(); openPanel({ type: 'part', id: l.part_id }) }}>{partNo(p) || '(deleted part)'}</a> {l.hot && <HotTag />}
+                              <a className="link" onClick={e => { e.stopPropagation(); openPanel({ type: 'part', id: l.part_id }) }}>{partNo(p) || '(deleted part)'}</a> {l.hot && <HotTag />} {l.issue && <IssueTag />}
                               <div className="duerow">
                                 <DueButton label="Cust" title="Customer due date" value={l.due_date || job.due_date || null} empty="+ due" onChange={v => run(() => api.updateLine(l.id, { due_date: v }), v ? 'Customer due date set' : 'Customer due date cleared')} />
                                 <DueButton label="Vend" title="Vendor due date (prints on the vendor PO)" className="vend" value={l.vendor_due_date || null} empty="+ due" onChange={v => run(() => api.updateLine(l.id, { vendor_due_date: v }), v ? 'Vendor due date set' : 'Vendor due date cleared')} />
@@ -177,6 +177,7 @@ function JobDetail({ job, onBack }) {
                         <td className="num">{grouped ? <span className="muted">in lot</span> : <span className="vc">{money(vendAmt(l))}</span>}</td>
                         <td className="num mc">{grouped ? <span className="muted">see lot</span> : money(custAmt(l) - vendAmt(l))}</td>
                         <td className="rowacts" onClick={e => e.stopPropagation()}>
+                          <button className={'iconbtn issuebtn' + (l.issue ? ' on' : '')} title={l.issue ? 'Clear issue' : 'Mark issue'} onClick={() => run(() => api.updateLine(l.id, { issue: !l.issue }), l.issue ? 'Issue cleared' : 'Marked as an issue')}>!</button>
                           <button className={'iconbtn hotbtn' + (l.hot ? ' on' : '')} title={l.hot ? 'Remove HOT' : 'Mark HOT'} onClick={() => run(() => api.updateLine(l.id, { hot: !l.hot }), l.hot ? 'No longer HOT' : 'Marked HOT')}><Icon name="flame" size={16} /></button>
                           <button className="iconbtn" title="Remove line" onClick={() => removeLine(l)}><Icon name="trash" size={16} /></button>
                         </td>

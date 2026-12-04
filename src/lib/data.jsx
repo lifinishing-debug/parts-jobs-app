@@ -35,17 +35,17 @@ const CONTACT = 'contact_name, phone, email, emails, address, city, state, zip'
 const DataContext = createContext(null)
 
 export function DataProvider({ children }) {
-  const [state, setState] = useState({ customers: [], vendors: [], parts: [], jobs: [], lines: [], lots: [], photos: [], pos: [], finishes: [], stages: [], bitems: [], bentries: [], bdays: [], maint: [], settings: {}, loaded: false, error: null })
+  const [state, setState] = useState({ customers: [], vendors: [], parts: [], jobs: [], lines: [], lots: [], photos: [], pos: [], finishes: [], materials: [], stages: [], bitems: [], bentries: [], bdays: [], maint: [], settings: {}, loaded: false, error: null })
   const [live, setLive] = useState('connecting')
 
   const reload = useCallback(async () => {
     try {
-      const [customers, vendors, parts, jobs, lines, lots, photos, pos, finishes, stages, bitems, bentries, bdays, maint, settingsRows] = await Promise.all([
+      const [customers, vendors, parts, jobs, lines, lots, photos, pos, finishes, stages, bitems, bentries, bdays, maint, settingsRows, materials] = await Promise.all([
         fetchAll('customers', `id, name, short_name, notes, terms_days, ${CONTACT}, created_at`),
         fetchAll('vendors', `id, name, short_name, notes, ${CONTACT}, created_at`),
         fetchAll('parts', 'id, part_number, rev, finish, material, notes, customer_price, vendor_price, usual_partner_id, customer_id, created_at'),
         fetchAll('jobs', 'id, job_number, customer_id, customer_po, partner_id, status, notes, customer_total, vendor_total, due_date, paper_date, invoice_number, created_at, updated_at'),
-        fetchAll('job_parts', 'id, job_id, part_id, quantity, customer_price, vendor_price, vendor_id, finish, hot, price_type, cost_type, vendor_lot_id, vendor_po_id, due_date, vendor_due_date, created_at'),
+        fetchAll('job_parts', 'id, job_id, part_id, quantity, customer_price, vendor_price, vendor_id, finish, hot, issue, price_type, cost_type, vendor_lot_id, vendor_po_id, due_date, vendor_due_date, created_at'),
         fetchAll('job_vendor_lots', 'id, job_id, vendor_id, amount, note, po_id, created_at'),
         fetchAll('part_photos', 'id, part_id, storage_path, thumb_path, caption, is_main, created_at'),
         fetchAll('vendor_pos', 'id, po_number, job_id, vendor_id, total, status, po_date, created_at'),
@@ -56,12 +56,14 @@ export function DataProvider({ children }) {
         fetchAll('board_days', 'day, slots', 'day'),
         fetchAll('maintenance', 'id, done_on, item, work_done, cost, done_by, notes, next_due, next_done, created_at'),
         supabase.from('app_settings').select('*').limit(1).then(check),
+        fetchAll('materials', 'id, name, created_at'),
       ])
       customers.sort((a, b) => a.name.localeCompare(b.name))
       vendors.sort((a, b) => a.name.localeCompare(b.name))
       parts.sort((a, b) => a.part_number.localeCompare(b.part_number, undefined, { numeric: true }))
       photos.sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
       finishes.sort((a, b) => a.name.localeCompare(b.name))
+      materials.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
       maint.sort((a, b) => (b.done_on || '').localeCompare(a.done_on || '') || new Date(b.created_at) - new Date(a.created_at))
       stages.sort((a, b) => a.sort - b.sort || new Date(a.created_at) - new Date(b.created_at))
       // Older lines without their own vendor fall back to the job's old "main partner"
@@ -74,7 +76,7 @@ export function DataProvider({ children }) {
         const q = inLot.reduce((s, l) => s + (l.quantity || 0), 0)
         inLot.forEach(l => { l.share = (Number(lot.amount) || 0) * (w > 0 ? ((l.quantity || 0) * (Number(l.vendor_price) || 0)) / w : q ? (l.quantity || 0) / q : 0) })
       })
-      setState({ customers, vendors, parts, jobs, lines, lots, photos, pos, finishes, stages, bitems, bentries, bdays, maint, settings: settingsRows[0] || {}, loaded: true, error: null })
+      setState({ customers, vendors, parts, jobs, lines, lots, photos, pos, finishes, materials, stages, bitems, bentries, bdays, maint, settings: settingsRows[0] || {}, loaded: true, error: null })
     } catch (error) {
       setState(s => ({ ...s, loaded: true, error }))
     }
@@ -304,6 +306,20 @@ export const api = {
   },
   async deleteStage(id) {
     check(await supabase.from('board_stages').delete().eq('id', id))
+  },
+  async setLineIssue(lineId, issue) {
+    check(await supabase.from('job_parts').update({ issue }).eq('id', lineId))
+  },
+  /* materials list (Settings) */
+  async addMaterial(name) {
+    return check(await supabase.from('materials').insert({ name: name.trim() }).select().single())
+  },
+  async renameMaterial(id, oldName, newName) {
+    check(await supabase.from('materials').update({ name: newName.trim() }).eq('id', id))
+    check(await supabase.from('parts').update({ material: newName.trim() }).eq('material', oldName))
+  },
+  async deleteMaterial(id) {
+    check(await supabase.from('materials').delete().eq('id', id))
   },
   async setLineHot(lineId, hot) {
     check(await supabase.from('job_parts').update({ hot }).eq('id', lineId))

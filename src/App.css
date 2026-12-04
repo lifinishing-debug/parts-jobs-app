@@ -818,3 +818,17 @@ table.grid tfoot td{font-weight:700;border-bottom:0;border-top:2px solid var(--b
 .sigbox img{max-height:140px;max-width:100%}
 .sigpad{width:100%;max-width:600px;aspect-ratio:600/180;touch-action:none;cursor:crosshair;background:#fff}
 .sigbtns{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+
+/* ===== Issue tag (like HOT, in red) ===== */
+.issuetag{display:inline-flex;align-items:center;font-size:11px;font-weight:800;letter-spacing:.4px;color:#fff;background:#d93025;border-radius:10px;padding:2px 8px;vertical-align:middle;white-space:nowrap}
+.gcard .issuetag{padding:0 4px;font-size:9px;line-height:14px;flex:none}
+.glegend i.issuei{background:#d93025;border-color:#a50e0e}
+.issuecheck{display:flex !important;align-items:center;gap:6px;height:38px;border:1px solid #8d9096;border-radius:4px;padding:0 10px;cursor:pointer;font-weight:600;margin:0 !important;font-size:13px}
+.issuecheck.on{border-color:#d93025;background:#fce8e6;color:#a50e0e}
+.issuebtn{font-weight:900;font-size:16px;color:#5f6368}
+.issuebtn.on{color:#fff;background:#d93025}
+.issueon{color:#d93025 !important;font-weight:700}
+.drvissue{width:100%;margin-top:10px;min-height:46px;border:2px dashed #d93025;background:#fff;color:#a50e0e;border-radius:8px;font-weight:700;font-size:15px;font-family:inherit;cursor:pointer}
+.drvissue.on{border-style:solid;background:#d93025;color:#fff}
+.lerow .hotcheck + .issuecheck{margin-top:6px !important}
+.issuecheck input{width:auto !important;height:auto !important}

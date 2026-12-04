@@ -134,6 +134,7 @@ export function EditLinePanel({ lineId, level, onClose }) {
         vendor_id: f.vendor_id || null,
         finish: (f.finish || '').trim() || null,
         hot: !!f.hot,
+        issue: !!f.issue,
         price_type: f.price_type,
         cost_type: f.cost_type,
         due_date: f.due_date || null,
@@ -157,6 +158,7 @@ export function EditLinePanel({ lineId, level, onClose }) {
       <div className="formgrid">
         <Field label="Qty (pieces)"><input type="number" min="1" inputMode="numeric" value={f.quantity} onChange={set('quantity')} autoFocus /></Field>
         <Field label="Rush"><label className={'hotcheck' + (f.hot ? ' on' : '')}><input type="checkbox" checked={!!f.hot} onChange={e => set('hot')(e.target.checked)} /> <Icon name="flame" size={14} /> HOT</label></Field>
+        <Field label="Issue"><label className={'issuecheck' + (f.issue ? ' on' : '')}><input type="checkbox" checked={!!f.issue} onChange={e => set('issue')(e.target.checked)} /> Issue with this part</label></Field>
         <Field label="Customer due"><DueButton className="field" value={f.due_date || null} onChange={v => set('due_date')(v)} label="" empty="Pick a date" /></Field>
         <Field label="Vendor due" hint="Prints on the vendor PO"><DueButton className="field" value={f.vendor_due_date || null} onChange={v => set('vendor_due_date')(v)} label="" empty="Pick a date" /></Field>
         <Field label="Finish" full><FinishInput value={f.finish} options={finishesFrom(data)} onChange={set('finish')} /></Field>
