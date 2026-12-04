@@ -839,3 +839,9 @@ table.grid tfoot td{font-weight:700;border-bottom:0;border-top:2px solid var(--b
 .gstages .bstage.cur{outline:3px solid #1a73e8;outline-offset:1px}
 .drvjobpart{border-width:2px;border-left-width:8px}
 .issuebtn{font-size:11px !important;font-weight:800;width:auto !important;padding:0 6px}
+.issuebtn2{background:#fce8e6;color:#a50e0e;border:1px solid #d93025}
+.issuebtn2:hover{background:#f9d4d0}
+.issuebtn2.on{background:#d93025;color:#fff}
+.hotbtn2{background:var(--hot);color:var(--hot-t);border:1px solid #e0b400}
+.hotbtn2:hover{filter:brightness(.96)}
+.hotbtn2.on{background:#fff;color:var(--hot-t)}

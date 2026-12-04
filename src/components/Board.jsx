@@ -523,8 +523,8 @@ function JobPopup({ g, data, poNum, customer, onStage, onStageAll, onHot, onIssu
                     {vendors.map(x => <option key={x.id} value={x.id}>{vendorShort(x)}</option>)}
                   </select>
                 )}
-                <button className={'btn ghost small' + (it.line.issue ? ' issueon' : '')} onClick={() => onIssue(it)}>{it.line.issue ? 'Clear issue' : 'Mark issue'}</button>
-                <button className="btn ghost small" onClick={() => onHot(it)}>{it.line.hot ? 'Remove HOT' : 'Mark HOT'}</button>
+                <button className={'btn small issuebtn2' + (it.line.issue ? ' on' : '')} onClick={() => onIssue(it)}>{it.line.issue ? 'Clear issue' : 'Mark issue'}</button>
+                <button className={'btn small hotbtn2' + (it.line.hot ? ' on' : '')} onClick={() => onHot(it)}>{it.line.hot ? 'Remove HOT' : 'Mark HOT'}</button>
                 <button className="btn ghost small" onClick={() => onEditLine(it)}>Edit line</button>
               </div>
             </div>
