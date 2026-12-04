@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { api, useData } from '../lib/data'
 import { addDays, dow, isWeekend, longDay, md, occursOn, today, weekDays, weekStart } from '../lib/dates'
 import { custDueOf, entryLook, GCOLORS, groupByJob, groupLook, jobLabel, stageLook, vendDueOf, vendorShort } from '../lib/board'
@@ -20,25 +20,37 @@ import DatePickerButton from './DatePicker'
 */
 export default function OfficeMobile() {
   const data = useData()
-  const [tab, setTab] = useState('today')
-  const [jobOpen, setJobOpen] = useState(null)       // job id (Jobs tab detail)
-  const [cardOpen, setCardOpen] = useState(null)     // board item ids of a calendar card
-  const [lineOpen, setLineOpen] = useState(null)     // job line id being edited
-  const [look, setLook] = useState(null)             // { kind, id } in Look up
+  // Screens and panels are kept in the browser history, so the phone's Back button steps back
+  // through the app (panel → job → list → previous tab) instead of leaving it.
+  const START = { tab: 'today', job: null, look: null, card: null, line: null }
+  const [nav, setNav] = useState(() => (window.history.state?.m ? { ...START, ...window.history.state.m } : START))
+  useEffect(() => {
+    if (!window.history.state?.m) window.history.replaceState({ m: nav }, '')
+    const on = e => setNav(e.state?.m ? { ...START, ...e.state.m } : START)
+    window.addEventListener('popstate', on)
+    return () => window.removeEventListener('popstate', on)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const push = patch => { const next = { ...nav, ...patch }; window.history.pushState({ m: next }, ''); setNav(next) }
+  const back = () => window.history.back()
+  const { tab, job: jobOpen, look, card: cardOpen, line: lineOpen } = nav
   const [photo, setPhoto] = useState(null)
 
   if (!data.loaded) return <div className="mob"><div className="loading">Loading…</div></div>
   if (data.error) return <div className="mob"><div className="card errorcard">Couldn’t load. <button className="btn secondary" onClick={data.reload}>Try again</button></div></div>
 
-  const go = t => { setTab(t); setJobOpen(null); setLook(null); window.scrollTo(0, 0) }
+  const go = t => { if (t === tab && !jobOpen && !look) return; push({ tab: t, job: null, look: null, card: null, line: null }); window.scrollTo(0, 0) }
+  const setJobOpen = id => { push({ job: id, card: null, line: null }); window.scrollTo(0, 0) }
+  const setLook = l => { push({ look: l }); window.scrollTo(0, 0) }
+  const setCardOpen = ids => push({ card: ids })
+  const setLineOpen = id => push({ line: id })
   const titles = { today: 'Today', jobs: jobOpen ? `Job ${data.jobById[jobOpen]?.job_number || ''}` : 'Jobs', look: look ? lookTitle(look, data) : 'Look up', more: 'More' }
-  const back = (tab === 'jobs' && jobOpen) ? () => setJobOpen(null) : (tab === 'look' && look) ? () => setLook(null) : null
+  const canBack = (tab === 'jobs' && jobOpen) || (tab === 'look' && look)
 
   return (
     <MobilePage
       eyebrow="LIF Office"
       title={titles[tab]}
-      left={back ? <button className="mback" onClick={back} aria-label="Back"><Icon name="back" size={20} />Back</button> : <LiveDot />}
+      left={canBack ? <button className="mback" onClick={back} aria-label="Back"><Icon name="back" size={20} />Back</button> : <LiveDot />}
       right={<>
         <AccountButton here="mobile" compact />
         <HelpButton round title="Phone version help">
@@ -58,11 +70,11 @@ export default function OfficeMobile() {
     >
       {tab === 'today' && <TodayTab onCard={setCardOpen} />}
       {tab === 'jobs' && (jobOpen ? <JobDetail id={jobOpen} onLine={setLineOpen} onPhoto={setPhoto} /> : <JobsList onOpen={setJobOpen} />)}
-      {tab === 'look' && <LookUp look={look} setLook={setLook} onPhoto={setPhoto} onJob={id => { setTab('jobs'); setLook(null); setJobOpen(id) }} />}
+      {tab === 'look' && <LookUp look={look} setLook={setLook} onPhoto={setPhoto} onJob={id => { push({ tab: 'jobs', look: null, job: id }); window.scrollTo(0, 0) }} />}
       {tab === 'more' && <MoreTab />}
 
-      {cardOpen && <CardSheet ids={cardOpen} onClose={() => setCardOpen(null)} onLine={setLineOpen} onJob={id => { setCardOpen(null); setTab('jobs'); setJobOpen(id) }} />}
-      {lineOpen && <LineSheet id={lineOpen} onClose={() => setLineOpen(null)} />}
+      {cardOpen && !lineOpen && <CardSheet ids={cardOpen} onClose={back} onLine={setLineOpen} onJob={id => { const next = { tab: 'jobs', job: id, look: null, card: null, line: null }; window.history.replaceState({ m: next }, ''); setNav(next); window.scrollTo(0, 0) }} />}
+      {lineOpen && <LineSheet id={lineOpen} onClose={back} />}
       {photo && (
         <div className="lightbox" onClick={() => setPhoto(null)}>
           <img src={photo.storage_path} alt="Part" />

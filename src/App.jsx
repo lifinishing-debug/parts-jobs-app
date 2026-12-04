@@ -42,6 +42,22 @@ export default function App() {
   return <AuthProvider><Gate /></AuthProvider>
 }
 
+/* If the full desktop page is shown again on a phone (e.g. the Back button restores it from the
+   browser's cache), send the phone to the phone version unless "Desktop site" was chosen. */
+function PhoneGuard() {
+  useEffect(() => {
+    const check = () => {
+      let preferDesktop = false
+      try { preferDesktop = localStorage.getItem('preferDesktop') === '1' } catch { /* private mode */ }
+      const phone = window.matchMedia?.('(max-width: 700px)').matches && window.matchMedia?.('(pointer: coarse)').matches
+      if (phone && !preferDesktop) window.location.replace('/m')
+    }
+    window.addEventListener('pageshow', check)
+    return () => window.removeEventListener('pageshow', check)
+  }, [])
+  return null
+}
+
 /* Nothing shows until you're signed in. Office: everything. Driver/photos accounts: those two pages. */
 function Gate() {
   const { ready, session, profile, setupNeeded } = useAuth()
@@ -60,7 +76,7 @@ function Gate() {
   try { preferDesktop = localStorage.getItem('preferDesktop') === '1' } catch { /* private mode */ }
   const phone = window.matchMedia?.('(max-width: 700px)').matches && window.matchMedia?.('(pointer: coarse)').matches
   if (phone && !preferDesktop && path === '') { window.location.replace('/m'); return null }
-  return <DataProvider><Shell /></DataProvider>
+  return <DataProvider><PhoneGuard /><Shell /></DataProvider>
 }
 
 function Shell() {
