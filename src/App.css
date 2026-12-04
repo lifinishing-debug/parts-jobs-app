@@ -798,3 +798,14 @@ html.mobroot,html.mobroot body{background:#f2f2f7}
 @media (prefers-reduced-motion:reduce){.msheet,.msheetwrap{animation:none}}
 .msheet .drvfacts>div{display:grid;grid-template-columns:104px 1fr;align-items:baseline}
 .msheet .drvfacts span{width:auto}
+/* Notes on a phone: full screen, Done at the top so the keyboard never hides it */
+.notesdonetop{display:none}
+@media (max-width:700px){
+  .overlay.center.notesoverlay{padding:0;align-items:stretch}
+  .notesmodal{width:100%;max-width:none;height:100vh;height:100dvh;max-height:none;border-radius:0;display:flex;flex-direction:column;padding:calc(10px + env(safe-area-inset-top)) 16px calc(10px + env(safe-area-inset-bottom));box-shadow:none}
+  .notesmodal h3{font-size:22px}
+  .notessub{display:none}
+  .notesdonetop{display:inline-block;border:0;background:none;color:#007aff;font-size:17px;font-weight:600;padding:8px 2px 8px 12px;cursor:pointer}
+  .notesmodal .notesarea{flex:1;min-height:0;resize:none;font-size:16px;-webkit-overflow-scrolling:touch;overflow-y:auto}
+  .notesmodal .notesfoot .btn{display:none}
+}

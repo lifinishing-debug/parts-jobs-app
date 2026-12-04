@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { api, useData } from '../lib/data'
 
@@ -152,7 +153,7 @@ export function HelpButton({ title = 'Help', children, round = false }) {
       {round
         ? <button className="mround help" onClick={() => setOpen(true)} aria-label="Help">?</button>
         : <button className="btn secondary helpbtn" onClick={() => setOpen(true)} aria-label="Help">? Help</button>}
-      {open && (
+      {open && createPortal(
         <div className="overlay center" style={{ zIndex: 90 }} onMouseDown={e => { if (e.target === e.currentTarget) setOpen(false) }}>
           <div className="modal" role="dialog" aria-label={title}>
             <h3>{title}</h3>
@@ -160,7 +161,7 @@ export function HelpButton({ title = 'Help', children, round = false }) {
             <button className="btn primary" style={{ width: '100%', justifyContent: 'center', marginTop: 14 }} onClick={() => setOpen(false)}>Got it</button>
           </div>
         </div>
-      )}
+      , document.body)}
     </>
   )
 }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { api, useData } from '../lib/data'
 import { Icon } from './ui'
 import { Tab } from './Mobile'
@@ -31,12 +32,13 @@ export default function SharedNotes({ who, className = '', tab = false }) {
         : <button className={'btn secondary small notesbtn ' + className} onClick={() => { setOpen(true); markSeen() }} aria-label={unread ? 'Notes (new)' : 'Notes'}>
           <Icon name="notes" size={15} /> Notes{unread && <i className="notesdot" aria-hidden="true" />}
         </button>}
-      {open && <NotesWindow who={who} onClose={() => { markSeen(); setOpen(false) }} />}
+      {open && createPortal(<NotesWindow who={who} onClose={() => { markSeen(); setOpen(false) }} />, document.body)}
     </>
   )
 }
 
 function NotesWindow({ who, onClose }) {
+  const phone = typeof window !== 'undefined' && window.matchMedia?.('(max-width: 700px)').matches
   const { settings, reload } = useData()
   const server = settings.shared_notes || ''
   const [text, setText] = useState(server)
@@ -68,11 +70,12 @@ function NotesWindow({ who, onClose }) {
   }
 
   return (
-    <div className="overlay center" style={{ zIndex: 92 }} onMouseDown={e => { if (e.target === e.currentTarget) close() }}>
+    <div className="overlay center notesoverlay" style={{ zIndex: 92 }} onMouseDown={e => { if (e.target === e.currentTarget) close() }}>
       <div className="modal notesmodal" role="dialog" aria-label="Shared notes">
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <h3 style={{ margin: 0, flex: 1 }}>Notes</h3>
-          <span className="muted small">Shared by the office and the driver</span>
+          <span className="muted small notessub">Shared by the office and the driver</span>
+          <button className="notesdonetop" onClick={close}>Done</button>
         </div>
         {theirs != null && (
           <div className="notesconflict">
@@ -81,7 +84,7 @@ function NotesWindow({ who, onClose }) {
             <button className="btn ghost small" onClick={() => { setTheirs(null); save(text) }}>Keep mine</button>
           </div>
         )}
-        <textarea className="notesarea" value={text} onChange={e => change(e.target.value)} placeholder="Anything the office and the driver need to know…" autoFocus />
+        <textarea className="notesarea" value={text} onChange={e => change(e.target.value)} placeholder="Anything the office and the driver need to know…" autoFocus={!phone} />
         <div className="notesfoot">
           <span className={'muted small' + (state === 'error' ? ' noteserr' : '')}>
             {state === 'typing' || state === 'saving' ? 'Saving…' : state === 'error' ? 'Could not save. Check the connection.' : settings.shared_notes_at ? `Saved · last change by ${settings.shared_notes_by || 'someone'} at ${when(settings.shared_notes_at)}` : 'Saved'}
