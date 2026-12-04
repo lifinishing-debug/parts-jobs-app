@@ -2,7 +2,7 @@ import { partNo } from '../lib/partno'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { api, useData } from '../lib/data'
 import { addDays, dow, isWeekend, longDay, md, occursOn, parse, repeatLabel, repeatOptions, today, weekDays, weekStart } from '../lib/dates'
-import { custDueOf, entryLook, GCOLORS, MAINT, partLabel, PERSONAL, stageLook, STOP, vendDueOf, vendorShort } from '../lib/board'
+import { custDueOf, entryLook, GCOLORS, groupByJob, groupLook, jobLabel, MAINT, PERSONAL, stageLook, STOP, vendDueOf, vendorShort } from '../lib/board'
 import { money0 } from '../lib/format'
 import { Confirm, HelpButton, HotTag, Icon, useUI } from './ui'
 import DatePickerButton from './DatePicker'
@@ -21,7 +21,7 @@ export default function Board() {
   const week = weekStart(focus)
   const [items, setItems] = useState(data.bitems)
   const [entries, setEntries] = useState(data.bentries)
-  const [menu, setMenu] = useState(null)        // { id, rect } of the part whose pop-up is open
+  const [menu, setMenu] = useState(null)        // { key, rect } of the job card whose pop-up is open
   const [editor, setEditor] = useState(null)    // quick-create / edit pop-up
   const [confirm, setConfirm] = useState(null)
   const [scope, setScope] = useState(null)      // "this / following / all" question for repeating items
@@ -50,6 +50,7 @@ export default function Board() {
     return { ...it, line, job, stage }
   }).filter(x => x.line && x.job)
   const delivered = rich.filter(x => x.loc !== 'cleared' && x.stage?.key === 'done')
+  const deliveredGroups = groupByJob(delivered)
   const active = rich.filter(x => x.loc !== 'cleared' && x.stage?.key !== 'done')
   const pool = active.filter(x => x.loc === 'pool' || (x.loc === 'vendor' && !x.vendor_id) || (x.loc === 'day' && !x.day))
   const inVendor = v => active.filter(x => x.loc === 'vendor' && x.vendor_id === v)
@@ -57,8 +58,9 @@ export default function Board() {
   const isAllDay = e => (e.slot ?? 0) < 0
   const baseEntries = d => entries.filter(e => e.day === d && !isAllDay(e) && occursOn(e, d))
   const allDayOn = d => entries.filter(e => isAllDay(e) && occursOn(e, d))
+  const dayGroups = d => groupByJob(onDay(d))
   const slotCount = d => {
-    const used = [...onDay(d), ...entries.filter(e => e.day === d)].reduce((m, x) => Math.max(m, (x.slot ?? 0) + 1), 0)
+    const used = [...dayGroups(d), ...entries.filter(e => e.day === d)].reduce((m, x) => Math.max(m, (x.slot ?? 0) + 1), 0)
     return Math.max(daySlots[d] ?? (isWeekend(d) ? 6 : 12), used)
   }
   // Maintenance reminders (office only) on their "next due" day
@@ -69,14 +71,14 @@ export default function Board() {
   // Make room at a slot: a filled slot (or "insert between") slides the rest down
   const makeRoom = (day, slot, insert, except) => {
     const occ = [
-      ...onDay(day).filter(x => !(except?.kind === 'item' && x.id === except.id)).map(x => ({ kind: 'item', id: x.id, slot: x.slot })),
+      ...dayGroups(day).filter(g => !(except?.kind === 'group' && g.ids.some(id => except.ids.includes(id)))).map(g => ({ kind: 'group', ids: g.ids, slot: g.slot })),
       ...entries.filter(e => e.day === day).filter(e => !(except?.kind === 'entry' && e.id === except.id)).map(e => ({ kind: 'entry', id: e.id, slot: e.slot })),
     ]
     const shift = insert || occ.some(o => o.slot === slot)
     return shift ? occ.filter(o => o.slot >= slot).map(o => ({ ...o, slot: o.slot + 1 })) : []
   }
   const applyMoves = async (day, moves, slot) => {
-    const itemMoves = moves.filter(m => m.kind === 'item').map(m => ({ id: m.id, day, slot: m.slot }))
+    const itemMoves = moves.filter(m => m.kind === 'group').flatMap(m => m.ids.map(id => ({ id, day, slot: m.slot })))
     const entryMoves = moves.filter(m => m.kind === 'entry').map(m => ({ id: m.id, day, slot: m.slot }))
     setItems(xs => xs.map(x => { const m = itemMoves.find(k => k.id === x.id); return m ? { ...x, loc: 'day', day, slot: m.slot, vendor_id: null } : x }))
     setEntries(xs => xs.map(x => { const m = entryMoves.find(k => k.id === x.id); return m ? { ...x, day, slot: m.slot } : x }))
@@ -85,15 +87,16 @@ export default function Board() {
     if (need > slotCount(day)) await api.setDaySlots(day, need)
   }
 
-  const placeAt = async (kind, id, day, slot, insert) => {
-    const moves = makeRoom(day, slot, insert, { kind, id })
-    moves.push({ kind, id, slot })
+  const placeAt = async (d, day, slot, insert) => {
+    const moves = makeRoom(day, slot, insert, d)
+    moves.push({ ...d, slot })
     try { await applyMoves(day, moves, slot); reload() } catch (e) { fail(e) }
   }
 
-  const moveItem = async (id, fields) => {
-    setItems(xs => xs.map(x => (x.id === id ? { ...x, ...fields } : x)))
-    try { await api.boardItem(id, fields); reload() } catch (e) { fail(e) }
+  const moveItem = (id, fields) => moveItems([id], fields)
+  const moveItems = async (ids, fields) => {
+    setItems(xs => xs.map(x => (ids.includes(x.id) ? { ...x, ...fields } : x)))
+    try { for (const id of ids) await api.boardItem(id, fields); reload() } catch (e) { fail(e) }
   }
 
   const onDrop = target => ev => {
@@ -102,22 +105,26 @@ export default function Board() {
     drag.current = null
     if (!d) return
     if (target.allday) {
-      if (d.kind !== 'entry') return toast('Parts go in a slot; the all-day row is for stops and personal items')
+      if (d.kind !== 'entry') return toast('Jobs go in a slot; the all-day row is for stops and personal items')
       setEntries(xs => xs.map(x => (x.id === d.id ? { ...x, day: target.allday, slot: -1 } : x)))
       return api.boardEntry(d.id, { day: target.allday, slot: -1 }).then(reload, fail)
     }
-    if (target.day) return placeAt(d.kind, d.id, target.day, target.slot, target.insert)
-    if (d.kind !== 'item') return
+    if (target.day) return placeAt(d, target.day, target.slot, target.insert)
+    if (d.kind !== 'group') return
     if (target.delivered) {
       const done = stageByKey.done
       if (!done) return toast('There is no Delivered stage in Settings', 'error')
-      return moveItem(d.id, { stage_id: done.id })
+      return moveItems(d.ids, { stage_id: done.id })
     }
-    if (target.pool) return moveItem(d.id, { loc: 'pool', vendor_id: null, day: null, slot: null })
-    if (target.vendor) return moveItem(d.id, { loc: 'vendor', vendor_id: target.vendor, day: null, slot: null })
+    if (target.pool) return moveItems(d.ids, { loc: 'pool', vendor_id: null, day: null, slot: null })
+    if (target.vendor) return moveItems(d.ids, { loc: 'vendor', vendor_id: target.vendor, day: null, slot: null })
   }
   const allow = e => e.preventDefault()
-  const startDrag = (kind, id) => e => { setMenu(null); drag.current = { kind, id }; try { e.dataTransfer.setData('text/plain', id); e.dataTransfer.effectAllowed = 'move' } catch { /* some browsers */ } }
+  const startDrag = (kind, ref) => e => {
+    setMenu(null)
+    drag.current = kind === 'group' ? { kind, ids: ref.ids } : { kind, id: ref }
+    try { e.dataTransfer.setData('text/plain', kind === 'group' ? ref.key : ref); e.dataTransfer.effectAllowed = 'move' } catch { /* some browsers */ }
+  }
 
   /* ---------- stops and personal items: create, edit, delete ---------- */
   const openEditor = (ev, info) => { setMenu(null); setEditor({ ...info, rect: ev.currentTarget.getBoundingClientRect() }) }
@@ -145,7 +152,7 @@ export default function Board() {
       const wasAll = isAllDay(entry)
       if (fields.all_day && !wasAll) fields.slot = -1
       if (!fields.all_day && wasAll) {
-        const used = new Set([...onDay(fields.day).map(x => x.slot), ...entries.filter(x => x.day === fields.day && !isAllDay(x)).map(x => x.slot)])
+        const used = new Set([...dayGroups(fields.day).map(x => x.slot), ...entries.filter(x => x.day === fields.day && !isAllDay(x)).map(x => x.slot)])
         let k = 0
         while (used.has(k)) k++
         fields.slot = k
@@ -186,7 +193,7 @@ export default function Board() {
     const { entry, occ } = editor
     setEditor(null)
     const day = occ || entry.day
-    const used = new Set([...onDay(day).map(x => x.slot), ...entries.filter(e => e.day === day).map(e => e.slot)])
+    const used = new Set([...dayGroups(day).map(x => x.slot), ...entries.filter(e => e.day === day).map(e => e.slot)])
     let slot = 0
     while (used.has(slot)) slot++
     try {
@@ -197,40 +204,50 @@ export default function Board() {
     } catch (e) { fail(e) }
   }
 
-  /* ---------- parts ---------- */
-  const setStage = (it, st) => { setMenu(null); moveItem(it.id, { stage_id: st.id }) }
+  /* ---------- jobs (each card = the parts of one job in one place) ---------- */
+  const setStage = (it, st) => moveItem(it.id, { stage_id: st.id })
+  const setStageAll = (g, st) => moveItems(g.ids, { stage_id: st.id })
   const toggleHot = async it => {
-    setMenu(null)
     try { await api.setLineHot(it.line.id, !it.line.hot); reload(); toast(it.line.hot ? 'No longer HOT' : 'Marked HOT everywhere') } catch (e) { fail(e) }
   }
-  const clearItems = list => setConfirm({
-    title: list.length === 1 ? `Remove “${partLabel(list[0].line, data)}” from the calendar?` : `Remove all ${list.length} delivered parts from the calendar?`,
-    text: 'This only takes it off the calendar. The job, the part, its prices, photos and history are not changed.',
-    yes: 'Remove', danger: true,
-    onYes: async () => {
-      setConfirm(null)
-      const ids = list.map(x => x.id)
-      setItems(xs => xs.map(x => (ids.includes(x.id) ? { ...x, loc: 'cleared' } : x)))
-      try { for (const id of ids) await api.boardItem(id, { loc: 'cleared' }); reload() } catch (e) { fail(e) }
-    },
-  })
-  const notDelivered = it => moveItem(it.id, { stage_id: (stageByKey.ready || stageByKey.atv || stages.find(s => s.key !== 'new' && s.key !== 'done') || newStage).id })
+  const clearGroups = list => {
+    const ids = list.flatMap(g => g.ids)
+    setConfirm({
+      title: list.length === 1 ? `Remove “${jobLabel(list[0], data)}” from the calendar?` : `Remove all ${list.length} delivered jobs from the calendar?`,
+      text: 'This only takes it off the calendar. The job, the parts, prices, photos and history are not changed.',
+      yes: 'Remove', danger: true,
+      onYes: async () => {
+        setConfirm(null)
+        setItems(xs => xs.map(x => (ids.includes(x.id) ? { ...x, loc: 'cleared' } : x)))
+        try { for (const id of ids) await api.boardItem(id, { loc: 'cleared' }); reload() } catch (e) { fail(e) }
+      },
+    })
+  }
+  const notDelivered = g => moveItems(g.ids, { stage_id: (stageByKey.ready || stageByKey.atv || stages.find(s => s.key !== 'new' && s.key !== 'done') || newStage).id })
   const poNum = l => (l.vendor_po_id ? data.pos.find(p => p.id === l.vendor_po_id)?.po_number : null)
+  const groupPo = g => { const ps = [...new Set(g.items.map(i => poNum(i.line)).filter(Boolean))]; return ps.length === 1 ? ps[0] : ps.length ? `${ps.length} POs` : null }
 
-  const PartCard = ({ it, compact }) => {
-    const L = stageLook(it.stage)
+  const JobCard = ({ g, compact }) => {
+    const L = groupLook(g)
+    const hot = g.items.some(i => i.line.hot)
+    const po = groupPo(g)
     return (
-      <button className={'gcard' + (menu?.id === it.id ? ' on' : '')} draggable onDragStart={startDrag('item', it.id)}
-        onClick={e => { setEditor(null); setMenu(menu?.id === it.id ? null : { id: it.id, rect: e.currentTarget.getBoundingClientRect() }) }}
+      <button className={'gcard' + (L.mixed ? ' mixed' : '') + (menu?.key === g.key ? ' on' : '')} draggable onDragStart={startDrag('group', g)}
+        onClick={e => { setEditor(null); setMenu(menu?.key === g.key ? null : { key: g.key, ids: g.ids, rect: e.currentTarget.getBoundingClientRect() }) }}
         style={{ background: L.bg, color: L.fg, borderColor: L.border, borderStyle: L.style }}
-        title={partLabel(it.line, data, { withPo: true }) + ' · ' + L.name}>
-        <span className="gtext">{partLabel(it.line, data, { withJob: !compact, withPart: !compact })}</span>
-        {poNum(it.line) && <span className="bpo">PO {poNum(it.line)}</span>}
-        {it.line.hot && <HotTag />}
+        title={jobLabel(g, data, { withPo: true }) + ' · ' + L.name}>
+        <span className="gtext">{jobLabel(g, data, { compact })}</span>
+        {po && <span className="bpo">PO {po}</span>}
+        {hot && <HotTag />}
+        {L.mixed && <span className="gbars" aria-hidden="true">{L.bars.map((c, i) => <i key={i} style={{ background: c }} />)}</span>}
       </button>
     )
   }
-  const menuItem = menu && rich.find(x => x.id === menu.id)
+  // The open pop-up follows its parts even after they move or change
+  const menuGroup = menu && (() => {
+    const its = rich.filter(x => menu.ids.includes(x.id))
+    return its.length ? groupByJob(its)[0] : null
+  })()
   // The all-day row is the same height on every day so the slots line up across the week
   const allDayH = Math.max(1, ...days.map(d => allDayOn(d).length)) * 22 + 4
 
@@ -239,17 +256,17 @@ export default function Board() {
   const leftVendors = vendors.slice(0, half)
   const rightVendors = vendors.slice(half)
   const vendorBox = v => {
-    const list = inVendor(v.id)
+    const list = groupByJob(inVendor(v.id))
     return (
       <section key={v.id} className="gvendor" onDragOver={allow} onDrop={onDrop({ vendor: v.id })}>
         <div className="gvendorhead"><b title={v.name}>{vendorShort(v)}</b><em>{list.length || ''}</em></div>
-        {list.map(it => <PartCard key={it.id} it={it} />)}
-        {!list.length && <span className="gdrop">Drop parts here</span>}
+        {list.map(g => <JobCard key={g.key} g={g} />)}
+        {!list.length && <span className="gdrop">Drop jobs here</span>}
       </section>
     )
   }
 
-  const legend = [...stages.map(s => ({ ...stageLook(s), name: s.name })), { ...STOP, style: 'solid', name: 'Driver stop' }, { ...PERSONAL, style: 'solid', name: 'Personal' }, { ...MAINT, style: 'solid', name: 'Maintenance' }]
+  const legend = [...stages.map(s => ({ ...stageLook(s), name: s.name })), { bg: '#fff', border: '#5f6368', style: 'solid', name: 'Mixed', mixed: true }, { ...STOP, style: 'solid', name: 'Driver stop' }, { ...PERSONAL, style: 'solid', name: 'Personal' }, { ...MAINT, style: 'solid', name: 'Maintenance' }]
 
   return (
     <div className="gcal">
@@ -268,13 +285,14 @@ export default function Board() {
         <a className="btn secondary small" href="/driver" target="_blank" rel="noreferrer">Driver view ↗</a>
         <button className="btn secondary small" onClick={toggleSide} aria-pressed={side}>{side ? 'Hide vendors' : 'Show vendors'}</button>
         <HelpButton title="Calendar help">
-          <p>• New job lines land in <b>Unassigned</b>. Drag them to a vendor or a day.</p>
+          <p>• The calendar shows <b>jobs</b>. New jobs land in <b>Unassigned</b>. Drag a job to a vendor or a day; all its parts go with it.</p>
+          <p>• Click a job to set the status of <b>each part</b>, or use <b>Set all parts to</b>. The job’s color follows its parts: when they all have the same status the job shows that color; when they differ it shows <b>Mixed</b> with a small color bar for each part.</p>
+          <p>• To send one part somewhere else, click the job and use the box under that part (Unassigned or a vendor). The job then shows in both places, each card holding only the parts that are there.</p>
           <p>• Drag anything anywhere. Dropping on a filled slot, or on the thin line between two, slides the others down. Empty slots stay as spacing.</p>
           <p>• Click an empty slot (or the + between two) to add a <b>vendor stop</b>, a <b>custom</b> item or a <b>personal</b> item. Pick a color, a repeat, and notes. Click any stop or personal item to edit, recolor, duplicate or delete it.</p>
           <p>• Tick <b>All day</b> (or click the small + under the date) to put a stop or personal item at the top of the day, above the slots. Drag items in or out of that row.</p>
-          <p>• Drag a part onto <b>Delivered</b> to mark it delivered.</p>
-          <p>• The driver sees stops and parts in slot order, in your colors. He never sees Unassigned, personal items or maintenance reminders.</p>
-          <p>• Click a part to set its stage, mark it HOT, or jump to <b>Edit line</b>, the job or the part. Part colors only change this way.</p>
+          <p>• Drag a job onto <b>Delivered</b> to mark all its parts delivered.</p>
+          <p>• The driver sees stops and jobs in slot order, in your colors. He never sees Unassigned, personal items or maintenance reminders.</p>
           <p>• Grey wrench items are maintenance reminders from the Maintenance page.</p>
           <p>• The ☰ button at the top left hides the menu for more room; “Hide vendors” gives the days the full width.</p>
           <p>• <b>Notes</b> opens a notepad shared with the driver. Either of you can write in it; a dot means the driver changed it.</p>
@@ -285,7 +303,7 @@ export default function Board() {
 
       <section className={'gpool' + (pool.length ? '' : ' empty')} onDragOver={allow} onDrop={onDrop({ pool: true })}>
         <b>Unassigned</b>
-        {pool.map(it => <div key={it.id} className="gpoolitem"><PartCard it={it} /></div>)}
+        {groupByJob(pool).map(g => <div key={g.key} className="gpoolitem"><JobCard g={g} /></div>)}
         {!pool.length && <span className="muted small">nothing waiting</span>}
         <div className="glegend">{legend.map(l => <span key={l.name}><i style={{ background: l.bg, borderColor: l.border, borderStyle: l.style }} />{l.name}</span>)}<span><i className="hoti" />HOT</span></div>
       </section>
@@ -296,7 +314,7 @@ export default function Board() {
           {days.map(day => {
             const n = slotCount(day)
             const grid = Array.from({ length: n }, () => null)
-            onDay(day).forEach(it => { if (it.slot != null && it.slot < n) grid[it.slot] = { kind: 'item', it } })
+            dayGroups(day).forEach(g => { if (g.slot != null && g.slot < n) grid[g.slot] = { kind: 'group', g } })
             baseEntries(day).forEach(e => { if (e.slot < n) grid[e.slot] = { kind: 'entry', e } })
             const extras = [
               ...entries.filter(e => e.day !== day && e.repeat && !isAllDay(e) && occursOn(e, day)).map(e => ({ kind: 'entry', e, repeatOf: true, want: e.slot })),
@@ -341,7 +359,7 @@ export default function Board() {
                       )}
                       <div className="gslot" onDragOver={allow} onDrop={onDrop({ day, slot: i })}>
                         {!cell && <button className="gempty" onClick={e => openEditor(e, { day, slot: i })} aria-label={`Add to ${longDay(day)}, slot ${i + 1}`}>{isWeekend(day) ? '' : i + 1}</button>}
-                        {cell?.kind === 'item' && <PartCard it={cell.it} compact />}
+                        {cell?.kind === 'group' && <JobCard g={cell.g} compact />}
                         {cell?.kind === 'entry' && (() => {
                           const e = cell.e
                           const C = entryLook(e)
@@ -375,29 +393,29 @@ export default function Board() {
         {side && (
           <aside className="gside">
             {rightVendors.map(vendorBox)}
-            <section className="gvendor gdone" onDragOver={allow} onDrop={onDrop({ delivered: true })} title="Drop a part here to mark it Delivered">
-              <div className="gvendorhead"><b>Delivered</b><em>{delivered.length || ''}</em>{delivered.length > 0 && <button className="btn ghost small" onClick={() => clearItems(delivered)}>Clear all</button>}</div>
-              {delivered.map(it => (
-                <div key={it.id} className="bdone">
-                  <span title={partLabel(it.line, data, { withPo: true })}>✓ {partLabel(it.line, data)}</span>
-                  <button className="btn ghost small" onClick={() => notDelivered(it)} title="Not delivered">Undo</button>
-                  <button className="btn ghost small" onClick={() => clearItems([it])}>Clear</button>
+            <section className="gvendor gdone" onDragOver={allow} onDrop={onDrop({ delivered: true })} title="Drop a job here to mark all its parts Delivered">
+              <div className="gvendorhead"><b>Delivered</b><em>{deliveredGroups.length || ''}</em>{deliveredGroups.length > 0 && <button className="btn ghost small" onClick={() => clearGroups(deliveredGroups)}>Clear all</button>}</div>
+              {deliveredGroups.map(g => (
+                <div key={g.key} className="bdone">
+                  <span title={jobLabel(g, data, { withPo: true })}>✓ {jobLabel(g, data)}</span>
+                  <button className="btn ghost small" onClick={() => notDelivered(g)} title="Not delivered">Undo</button>
+                  <button className="btn ghost small" onClick={() => clearGroups([g])}>Clear</button>
                 </div>
               ))}
-              {!delivered.length && <span className="gdrop">Drop parts here when delivered</span>}
+              {!deliveredGroups.length && <span className="gdrop">Drop jobs here when delivered</span>}
             </section>
           </aside>
         )}
       </div>
 
-      {menuItem && (
-        <Popover rect={menu.rect} onClose={() => setMenu(null)} width={300}>
-          <PartPopup it={menuItem} data={data} poNum={poNum(menuItem.line)} customer={customerById[menuItem.job.customer_id]}
-            onStage={s => setStage(menuItem, s)} onHot={() => toggleHot(menuItem)}
-            onEditLine={() => { setMenu(null); openPanel({ type: 'edit-line', lineId: menuItem.line.id }) }}
-            onJob={() => { setMenu(null); showJob(menuItem.job.id) }}
-            onPart={() => { setMenu(null); openPanel({ type: 'part', id: menuItem.line.part_id }) }}
-            onPool={menuItem.loc !== 'pool' ? () => { setMenu(null); moveItem(menuItem.id, { loc: 'pool', vendor_id: null, day: null, slot: null }) } : null} />
+      {menuGroup && (
+        <Popover rect={menu.rect} onClose={() => setMenu(null)} width={420}>
+          <JobPopup g={menuGroup} data={data} poNum={poNum} customer={customerById[menuGroup.job.customer_id]}
+            onStage={setStage} onStageAll={s => setStageAll(menuGroup, s)} onHot={toggleHot}
+            onEditLine={it => { setMenu(null); openPanel({ type: 'edit-line', lineId: it.line.id }) }}
+            onJob={() => { setMenu(null); showJob(menuGroup.job.id) }}
+            onSend={(it, where) => { setMenu(m => { const ids = m.ids.filter(x => x !== it.id); return ids.length ? { ...m, ids } : null }); return moveItem(it.id, where === 'pool' ? { loc: 'pool', vendor_id: null, day: null, slot: null } : { loc: 'vendor', vendor_id: where, day: null, slot: null }) }}
+            onPool={menuGroup.items[0].loc !== 'pool' ? () => { setMenu(null); moveItems(menuGroup.ids, { loc: 'pool', vendor_id: null, day: null, slot: null }) } : null} />
         </Popover>
       )}
       {editor && (
@@ -450,31 +468,70 @@ function Popover({ rect, onClose, width, children }) {
   return <div ref={ref} className="gpop" style={{ width, left: pos.left, top: pos.top }} role="dialog">{children}</div>
 }
 
-function PartPopup({ it, data, poNum, customer, onStage, onHot, onEditLine, onJob, onPart, onPool }) {
-  const { stages } = data
-  const cd = custDueOf(it.line, it.job), vd = vendDueOf(it.line)
+/* Job pop-up: set each part's status (or all at once); the job's color follows its parts */
+function JobPopup({ g, data, poNum, customer, onStage, onStageAll, onHot, onEditLine, onJob, onSend, onPool }) {
+  const { stages, vendors } = data
+  const L = groupLook(g)
+  const dues = g.items.map(i => custDueOf(i.line, g.job)).filter(Boolean).sort()
   return (
     <div className="gpartpop">
-      <div className="gpophead"><b>{partLabel(it.line, data)}</b>{it.line.hot && <HotTag />}</div>
+      <div className="gpophead">
+        <b>Job {g.job.job_number}</b>
+        <span className="gjobstatus" style={{ background: L.bg, color: L.fg, borderColor: L.border, borderStyle: L.style }}>{L.mixed ? 'Mixed' : L.name}</span>
+      </div>
       <div className="gfacts">
-        <div><span>Part #</span><b style={{ fontSize: 15 }}>{partNo(data.partById[it.line.part_id]) || '—'}</b></div>
         <div><span>Customer</span>{customer?.name || '—'}</div>
-        <div><span>Customer PO</span>{it.job.customer_po || '—'}</div>
-        <div><span>Job</span>{it.job.job_number}{poNum ? ` · Vendor PO ${poNum}` : ''}</div>
-        <div><span>Due</span>{cd ? `Customer ${md(cd)}` : 'Customer —'}{vd ? ` · Vendor ${md(vd)}` : ''}</div>
+        <div><span>Customer PO</span>{g.job.customer_po || '—'}</div>
+        <div><span>Due</span>{dues[0] ? `Customer ${md(dues[0])}` : 'Customer —'}</div>
       </div>
-      <div className="gstages">
-        {stages.map(s => {
-          const S = stageLook(s)
-          const on = s.id === it.stage?.id
-          return <button key={s.id} className={'bstage' + (on ? ' cur' : '')} disabled={on} style={{ background: S.bg, color: S.fg, borderColor: S.border, borderStyle: S.style }} onClick={() => onStage(s)}>{on ? '✓ ' : ''}{s.name}</button>
+      <div className="gjobparts">
+        {g.items.map(it => {
+          const part = data.partById[it.line.part_id]
+          const vd = vendDueOf(it.line)
+          const v = data.vendorById[it.line.vendor_id]
+          const where = it.loc === 'vendor' ? it.vendor_id : it.loc === 'pool' ? 'pool' : ''
+          return (
+            <div key={it.id} className="gjobpart">
+              <div className="gjobparthead">
+                <b>{partNo(part) || '—'}</b>
+                <span className="muted small">{it.line.quantity?.toLocaleString()} pcs{v ? ` · ${vendorShort(v)}` : ''}{poNum(it.line) ? ` · PO ${poNum(it.line)}` : ''}{vd ? ` · vendor due ${md(vd)}` : ''}</span>
+                {it.line.hot && <HotTag />}
+              </div>
+              <div className="gstages small">
+                {stages.map(s => {
+                  const S = stageLook(s)
+                  const on = s.id === it.stage?.id
+                  return <button key={s.id} className={'bstage' + (on ? ' cur' : '')} disabled={on} style={{ background: S.bg, color: S.fg, borderColor: S.border, borderStyle: S.style }} onClick={() => onStage(it, s)}>{on ? '✓ ' : ''}{s.name}</button>
+                })}
+              </div>
+              <div className="gjobpartacts">
+                {g.items.length > 1 && (
+                  <select value={where} onChange={e => onSend(it, e.target.value)} aria-label={`Move ${partNo(part)} by itself`} title="Move just this part">
+                    {where === '' && <option value="">On this day</option>}
+                    <option value="pool">Unassigned</option>
+                    {vendors.map(x => <option key={x.id} value={x.id}>{vendorShort(x)}</option>)}
+                  </select>
+                )}
+                <button className="btn ghost small" onClick={() => onHot(it)}>{it.line.hot ? 'Remove HOT' : 'Mark HOT'}</button>
+                <button className="btn ghost small" onClick={() => onEditLine(it)}>Edit line</button>
+              </div>
+            </div>
+          )
         })}
-        <button className="bstage hot" onClick={onHot}>{it.line.hot ? 'Remove HOT' : 'Mark HOT'}</button>
       </div>
+      {g.items.length > 1 && (
+        <div className="gsetall">
+          <span>Set all parts to</span>
+          <div className="gstages small">
+            {stages.map(s => {
+              const S = stageLook(s)
+              return <button key={s.id} className="bstage" style={{ background: S.bg, color: S.fg, borderColor: S.border, borderStyle: S.style }} onClick={() => onStageAll(s)}>{s.name}</button>
+            })}
+          </div>
+        </div>
+      )}
       <div className="gpopacts">
-        <button className="btn primary small" onClick={onEditLine}>Edit line</button>
         <button className="btn secondary small" onClick={onJob}>Open job</button>
-        <button className="btn secondary small" onClick={onPart}>Open part</button>
         {onPool && <button className="btn ghost small" onClick={onPool}>Back to Unassigned</button>}
       </div>
     </div>

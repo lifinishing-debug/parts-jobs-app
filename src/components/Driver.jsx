@@ -2,7 +2,7 @@ import { partNo } from '../lib/partno'
 import { useState } from 'react'
 import { api, useData } from '../lib/data'
 import { addDays, dow, isWeekend, longDay, md, occursOn, today, weekDays, weekStart } from '../lib/dates'
-import { entryLook, partLabel, stageLook, vendDueOf, vendorShort } from '../lib/board'
+import { entryLook, groupByJob, groupLook, jobLabel, partLabel, stageLook, vendDueOf, vendorShort } from '../lib/board'
 import { HelpButton, HotTag, Thumb } from './ui'
 import DatePickerButton from './DatePicker'
 import SharedNotes, { LiveDot } from './SharedNotes'
@@ -19,6 +19,7 @@ export default function Driver() {
   const [day, setDay] = useState(today())
   const [photo, setPhoto] = useState(null)
   const [open, setOpen] = useState(null) // board item id whose details are showing
+  const [openJob, setOpenJob] = useState(null) // board item ids of the job whose parts are showing
   const [saving, setSaving] = useState(false)
   const [stopOpen, setStopOpen] = useState(null) // { id, day } of the stop whose details are showing
 
@@ -39,7 +40,7 @@ export default function Driver() {
 
   const scheduleFor = d => {
     const rows = [
-      ...items.filter(x => x.loc === 'day' && x.day === d).map(x => ({ slot: x.slot ?? 0, kind: 'part', x })),
+      ...groupByJob(items.filter(x => x.loc === 'day' && x.day === d)).map(g => ({ slot: g.slot ?? 0, kind: 'job', g })),
       ...data.bentries.filter(e => e.kind === 'stop' && occursOn(e, d)).map(e => ({ slot: e.slot ?? 0, kind: 'stop', e })),
     ]
     return rows.sort((a, b) => a.slot - b.slot)
@@ -61,6 +62,30 @@ export default function Driver() {
     )
   }
 
+  // A job with one part shows as that part; a job with several opens a list of its parts
+  const JobRow = ({ g }) => {
+    if (g.items.length === 1) return <PartRow x={g.items[0]} />
+    const L = groupLook(g)
+    return (
+      <div className={'drvrow tap' + (L.mixed ? ' mixed' : '')} role="button" tabIndex={0} onClick={() => setOpenJob(g.ids)} style={{ background: L.bg, color: L.fg, borderColor: L.border, borderStyle: L.style }}>
+        <Thumb photo={mainPhotoByPart[g.items[0].line.part_id]} size={44} />
+        <div className="drvtext">
+          <b>{jobLabel(g, data)}</b>
+          <small>{L.mixed ? 'Mixed' : L.name}</small>
+        </div>
+        {g.items.some(i => i.line.hot) && <HotTag />}
+        <span className="drvchev" aria-hidden="true">›</span>
+        {L.mixed && <span className="gbars" aria-hidden="true">{L.bars.map((c, i) => <i key={i} style={{ background: c }} />)}</span>}
+      </div>
+    )
+  }
+  const saveStage = async (ids, st) => {
+    if (saving) return
+    setSaving(true)
+    try { for (const id of ids) await api.boardItem(id, { stage_id: st.id }); await data.reload() } catch (e) { alert('Could not save: ' + e.message) }
+    setSaving(false)
+  }
+
   const sched = scheduleFor(day)
   const marks = new Set([...items.filter(x => x.loc === 'day' && x.day).map(x => x.day), ...data.bentries.filter(e => e.kind === 'stop' && !e.repeat).map(e => e.day)])
 
@@ -76,7 +101,8 @@ export default function Driver() {
           <p>• <b>Schedule</b> shows your stops for the chosen day, in order. Light blue is a stop; parts show in the color the office gave them.</p>
           <p>• Tap the week button to open a month calendar and pick any day (days with stops have a dot). Use ‹ › to move a week at a time, then tap a day.</p>
           <p>• <b>Vendors</b> shows what is at each vendor right now.</p>
-          <p>• Tap a part to see its details and photos, and to change its <b>status</b> (color). Tap a photo to see it larger.</p>
+          <p>• Each row is a <b>job</b>. A job with one part opens that part. A job with several parts opens a list: change each part’s <b>status</b> (color), or use <b>Set all parts to</b>. When the parts differ, the job shows <b>Mixed</b>.</p>
+          <p>• Tap a part to see its details and photos. Tap a photo to see it larger.</p>
           <p>• Tap a stop to see its description. You can add to it or change it.</p>
           <p>• <b>Notes</b> is a notepad shared with the office. A dot means the office wrote something new.</p>
           <p>• You can change a part’s status, a stop’s description and the shared notes. Call the office for anything else.</p>
@@ -114,21 +140,70 @@ export default function Driver() {
                 </div>
               </div>
             )
-            : <div key={'p' + r.x.id} className="drvnumwrap"><span className="drvnum">{i + 1}</span><PartRow x={r.x} /></div>)}
+            : <div key={'j' + r.g.key} className="drvnumwrap"><span className="drvnum">{i + 1}</span><JobRow g={r.g} /></div>)}
           {!sched.length && <div className="muted" style={{ padding: 20, textAlign: 'center' }}>Nothing scheduled.</div>}
         </>
       )}
 
       {tab === 'vendors' && vendors.map(v => {
-        const list = atVendor.filter(x => x.loc === 'vendor' && x.vendor_id === v.id)
+        const list = groupByJob(atVendor.filter(x => x.loc === 'vendor' && x.vendor_id === v.id))
         return (
           <section key={v.id} className="drvvendor">
             <h3>{v.name}{v.short_name && v.short_name !== v.name ? <small> ({vendorShort(v)})</small> : null}<em>{list.length}</em></h3>
-            {list.map(x => <PartRow key={x.id} x={x} />)}
+            {list.map(g => <JobRow key={g.key} g={g} />)}
             {!list.length && <div className="muted small" style={{ padding: '4px 2px 10px' }}>Nothing here.</div>}
           </section>
         )
       })}
+
+      {openJob && !open && (() => {
+        const its = items.filter(i => openJob.includes(i.id))
+        if (!its.length) return null
+        const g = groupByJob(its)[0]
+        const cust = data.customerById[g.job.customer_id]
+        const L = groupLook(g)
+        return (
+          <div className="drvsheetwrap" onClick={() => setOpenJob(null)}>
+            <div className="drvsheet" onClick={e => e.stopPropagation()} role="dialog" aria-label="Job parts">
+              <div className="drvsheethead">
+                <b>Job {g.job.job_number}</b>
+                <span className="gjobstatus" style={{ background: L.bg, color: L.fg, borderColor: L.border, borderStyle: L.style }}>{L.mixed ? 'Mixed' : L.name}</span>
+                <div className="spacer" />
+                <button className="phback" onClick={() => setOpenJob(null)} aria-label="Close">×</button>
+              </div>
+              <div className="drvfacts"><div><span>Customer</span>{cust?.name || '—'}</div><div><span>Parts</span>{g.items.length}</div></div>
+              {g.items.map(x => {
+                const part = data.partById[x.line.part_id]
+                const S0 = stageLook(x.stage)
+                return (
+                  <div key={x.id} className="drvjobpart">
+                    <button className="drvjobparthead" onClick={() => setOpen(x.id)}>
+                      <Thumb photo={mainPhotoByPart[x.line.part_id]} size={40} />
+                      <span><b>{partNo(part)}</b><small>{x.line.quantity?.toLocaleString()} pcs · {x.line.finish || part?.finish || ''}</small></span>
+                      <span className="drvjobpartstatus" style={{ background: S0.bg, color: S0.fg, borderColor: S0.border, borderStyle: S0.style }}>{S0.name}</span>
+                      <span className="drvchev" aria-hidden="true">›</span>
+                    </button>
+                    <div className="drvstages small">
+                      {data.stages.filter(s => s.key !== 'new').map(s => {
+                        const S = stageLook(s)
+                        const on = s.id === x.stage?.id
+                        return <button key={s.id} className={'drvstage' + (on ? ' on' : '')} disabled={saving || on} onClick={() => saveStage([x.id], s)} style={{ background: S.bg, color: S.fg, borderColor: on ? '#1a73e8' : S.border, borderStyle: S.style }}>{on ? '✓ ' : ''}{s.name}</button>
+                      })}
+                    </div>
+                  </div>
+                )
+              })}
+              <div className="drvlbl">Set all parts to</div>
+              <div className="drvstages">
+                {data.stages.filter(s => s.key !== 'new').map(s => {
+                  const S = stageLook(s)
+                  return <button key={s.id} className="drvstage" disabled={saving} onClick={() => saveStage(g.ids, s)} style={{ background: S.bg, color: S.fg, borderColor: S.border, borderStyle: S.style }}>{s.name}</button>
+                })}
+              </div>
+            </div>
+          </div>
+        )
+      })()}
 
       {open && (() => {
         const x = items.find(i => i.id === open)
