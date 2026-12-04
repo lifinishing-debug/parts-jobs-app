@@ -873,3 +873,19 @@ html.mobroot.mobdark,html.mobroot.mobdark body{background:#000;color-scheme:dark
 .mobdark .mdays button i.none{background:transparent}
 .mobdark .mtab.on{color:#0a84ff}
 .mobdark .mob .livedot{color:#98989f}
+
+/* ===== Phone pages: swipe a part card ===== */
+.mswipe{position:relative;margin-bottom:8px;border-radius:14px;overflow:hidden}
+.mswipe .mcard{margin-bottom:0}
+.mswipefront{position:relative;z-index:1;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.mswipefront.anim{transition:transform .18s ease}
+.mswipebg{position:absolute;inset:0;display:flex;align-items:center;padding:0 22px;font-weight:700;font-size:16px;border-radius:14px}
+.mswipebg.toleft{justify-content:flex-end}
+.mswipebg span{transition:transform .15s}
+.mswipebg.armed span{transform:scale(1.12)}
+.mundo{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom));z-index:55;display:flex;align-items:center;gap:14px;background:#1c1c1e;color:#fff;border-radius:14px;padding:12px 14px 12px 16px;box-shadow:0 8px 24px rgba(0,0,0,.3);max-width:calc(100vw - 28px);width:max-content;font-size:15px;animation:mundoin .2s ease}
+.mundo span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mundo button{border:0;background:none;color:#0a84ff;font-weight:700;font-size:16px;padding:0;cursor:pointer}
+.mobdark .mundo{background:#3a3a3c}
+@keyframes mundoin{from{opacity:0;transform:translate(-50%,10px)}}
+.mobdark .mswipebg{filter:brightness(.92)}

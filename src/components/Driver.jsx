@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api, useData } from '../lib/data'
 import { addDays, dow, isWeekend, longDay, md, occursOn, today, weekDays, weekStart } from '../lib/dates'
 import { entryLook, partLabel, stageLook, vendDueOf, vendorShort } from '../lib/board'
@@ -23,6 +23,9 @@ export default function Driver() {
   const [photo, setPhoto] = useState(null)
   const [open, setOpen] = useState(null) // board item id whose details are showing
   const [saving, setSaving] = useState(false)
+  const [undo, setUndo] = useState(null) // { id, prev, text } after a swipe, for a few seconds
+  const undoTimer = useRef(null)
+  useEffect(() => () => clearTimeout(undoTimer.current), [])
   const [stopOpen, setStopOpen] = useState(null) // { id, day } of the stop whose details are showing
 
   if (!data.loaded) return <div className="mob"><div className="loading">Loading…</div></div>
@@ -48,20 +51,53 @@ export default function Driver() {
     return rows.sort((a, b) => a.slot - b.slot)
   }
 
+  // Status order for swipes: every status except New, in the order set in Settings
+  const flow = data.stages.filter(s => s.key !== 'new')
+  const doneStage = stageByKey.done
+  const nextOf = st => {
+    const i = flow.findIndex(s => s.id === st?.id)
+    const n = flow[i + 1] || (i < 0 ? flow[0] : null)
+    return n && n.key !== 'done' ? n : null
+  }
+  const swipeTo = async (x, st) => {
+    const prev = x.stage
+    try {
+      await api.boardItem(x.id, { stage_id: st.id })
+      await data.reload()
+      clearTimeout(undoTimer.current)
+      setUndo({ id: x.id, prev: prev?.id, text: `${data.partById[x.line.part_id]?.part_number || 'Part'} → ${st.name}` })
+      undoTimer.current = setTimeout(() => setUndo(null), 5000)
+    } catch (e) { alert('Could not save: ' + e.message) }
+  }
+  const undoSwipe = async () => {
+    const u = undo
+    clearTimeout(undoTimer.current); setUndo(null)
+    if (!u?.prev) return
+    try { await api.boardItem(u.id, { stage_id: u.prev }); await data.reload() } catch (e) { alert('Could not undo: ' + e.message) }
+  }
+
   const PartRow = ({ x, num }) => {
     const L = stageLook(x.stage)
     const ph = mainPhotoByPart[x.line.part_id]
+    const next = nextOf(x.stage)
+    const canDeliver = doneStage && x.stage?.key !== 'done'
     return (
-      <div className="mcard tap" role="button" tabIndex={0} onClick={() => setOpen(x.id)} style={{ '--stripe': stripe(L) }}>
-        {num != null && <span className="mnum">{num}</span>}
-        <Thumb photo={ph} size={46} />
-        <div className="mcardtext">
-          <b>{partLabel(x.line, data, { withJob: false })}</b>
-          <span className="mpill" style={{ background: L.bg, color: L.fg, borderColor: L.border, borderStyle: L.style }}>{x.stage?.key === 'done' ? '✓ ' : ''}{L.name}</span>
+      <SwipeCard
+        onTap={() => setOpen(x.id)}
+        right={next && { look: stageLook(next), label: next.name, go: () => swipeTo(x, next) }}
+        left={canDeliver && { look: stageLook(doneStage), label: doneStage.name, go: () => swipeTo(x, doneStage) }}
+      >
+        <div className="mcard tap" style={{ '--stripe': stripe(L) }}>
+          {num != null && <span className="mnum">{num}</span>}
+          <Thumb photo={ph} size={46} />
+          <div className="mcardtext">
+            <b>{partLabel(x.line, data, { withJob: false })}</b>
+            <span className="mpill" style={{ background: L.bg, color: L.fg, borderColor: L.border, borderStyle: L.style }}>{x.stage?.key === 'done' ? '✓ ' : ''}{L.name}</span>
+          </div>
+          {x.line.hot && <HotTag />}
+          <span className="mchev" aria-hidden="true">›</span>
         </div>
-        {x.line.hot && <HotTag />}
-        <span className="mchev" aria-hidden="true">›</span>
-      </div>
+      </SwipeCard>
     )
   }
 
@@ -78,6 +114,7 @@ export default function Driver() {
           <p>• Tap the week button to open a month calendar and pick any day (days with stops have a dot). Use ‹ › to move a week at a time, then tap a day.</p>
           <p>• <b>Vendors</b> shows what is at each vendor right now.</p>
           <p>• Tap a part to see its details and photos, and to change its <b>status</b> (color). Tap a photo to see it larger.</p>
+          <p>• <b>Swipe a part</b> to change it fast: swipe <b>right</b> for the next status, swipe <b>left</b> to mark it <b>Delivered</b>. An <b>Undo</b> button shows for a few seconds after each swipe.</p>
           <p>• Tap a stop to see its description. You can add to it or change it.</p>
           <p>• To close a details panel, tap ×, tap outside it, or drag it down.</p>
           <p>• Use the buttons at the bottom to switch between <b>Schedule</b>, <b>Vendors</b> and <b>Notes</b>.</p>
@@ -191,6 +228,13 @@ export default function Driver() {
         )
       })()}
 
+      {undo && (
+        <div className="mundo" role="status">
+          <span>{undo.text}</span>
+          <button onClick={undoSwipe}>Undo</button>
+        </div>
+      )}
+
       {stopOpen && <StopSheet id={stopOpen.id} day={stopOpen.day} onClose={() => setStopOpen(null)} />}
 
       {photo && (
@@ -233,5 +277,76 @@ function StopSheet({ id, day, onClose }) {
           <button className="btn primary" style={{ flex: 1, justifyContent: 'center', height: 46 }} disabled={busy || text === (e.notes || '')} onClick={save}>{busy ? 'Saving…' : 'Save'}</button>
         </div>
     </Sheet>
+  )
+}
+
+/*
+  A card you can swipe sideways. Swipe right = `right` action, swipe left = `left` action.
+  Drag past about a third of the card (or flick) to do it; otherwise it springs back.
+  Up/down still scrolls the page normally.
+*/
+function SwipeCard({ onTap, left, right, children }) {
+  const ref = useRef(null)
+  const g = useRef(null)
+  const [dx, setDx] = useState(0)
+  const [anim, setAnim] = useState(false)
+  const [busy, setBusy] = useState(false)
+
+  const down = e => {
+    if (busy || (e.pointerType === 'mouse' && e.button !== 0)) return
+    g.current = { x: e.clientX, y: e.clientY, t: Date.now(), mode: null, id: e.pointerId, el: e.currentTarget }
+    setAnim(false)
+  }
+  const move = e => {
+    const s = g.current
+    if (!s) return
+    const mx = e.clientX - s.x, my = e.clientY - s.y
+    if (!s.mode) {
+      if (Math.abs(mx) < 8 && Math.abs(my) < 8) return
+      s.mode = Math.abs(mx) > Math.abs(my) * 1.3 ? 'swipe' : 'scroll'
+      if (s.mode === 'swipe') s.el?.setPointerCapture?.(s.id)
+    }
+    if (s.mode !== 'swipe') return
+    let v = mx
+    if ((v > 0 && !right) || (v < 0 && !left)) v = v / 5 // resist when there's nothing that way
+    setDx(v)
+  }
+  const up = () => {
+    const s = g.current
+    g.current = null
+    if (!s) return
+    if (!s.mode) { onTap?.(); return }
+    if (s.mode !== 'swipe') return
+    const w = ref.current?.offsetWidth || 320
+    const fast = Math.abs(dx) > 60 && Date.now() - s.t < 250
+    const act = dx > 0 ? right : left
+    setAnim(true)
+    if (act && (Math.abs(dx) > w * 0.33 || fast)) {
+      setBusy(true)
+      setDx(dx > 0 ? w : -w)
+      if (navigator.vibrate) navigator.vibrate(12)
+      setTimeout(async () => { await act.go(); setDx(0); setBusy(false) }, 180)
+    } else setDx(0)
+  }
+  const cancel = () => { g.current = null; setAnim(true); setDx(0) }
+
+  const show = dx > 0 ? right : dx < 0 ? left : null
+  const w = ref.current?.offsetWidth || 320
+  const armed = show && Math.abs(dx) > w * 0.33
+  return (
+    <div className="mswipe" ref={ref}>
+      {show && (
+        <div className={'mswipebg ' + (dx > 0 ? 'toright' : 'toleft') + (armed ? ' armed' : '')}
+          style={{ background: show.look.bg, color: show.look.fg, boxShadow: `inset 0 0 0 2px ${show.look.border}`, borderStyle: show.look.style }}>
+          <span>{dx > 0 ? `${show.label} →` : `← ${show.label}`}</span>
+        </div>
+      )}
+      <div className={'mswipefront' + (anim ? ' anim' : '')} style={{ transform: dx ? `translateX(${dx}px)` : undefined }}
+        role="button" tabIndex={0}
+        onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel}
+        onKeyDown={e => { if (e.key === 'Enter') onTap?.() }}>
+        {children}
+      </div>
+    </div>
   )
 }
