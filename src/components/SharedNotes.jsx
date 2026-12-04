@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, useData } from '../lib/data'
 import { Icon } from './ui'
+import { Tab } from './Mobile'
 
 const when = iso => {
   if (!iso) return ''
@@ -14,7 +15,7 @@ const seenKey = 'notesSeen'
   One notes pad shared by the office and the driver. Either side can write;
   it saves as you type and the other side sees it within a moment.
 */
-export default function SharedNotes({ who, className = '' }) {
+export default function SharedNotes({ who, className = '', tab = false }) {
   const { settings } = useData()
   const [open, setOpen] = useState(false)
   const serverAt = settings.shared_notes_at || ''
@@ -25,9 +26,11 @@ export default function SharedNotes({ who, className = '' }) {
 
   return (
     <>
-      <button className={'btn secondary small notesbtn ' + className} onClick={() => { setOpen(true); markSeen() }} aria-label={unread ? 'Notes (new)' : 'Notes'}>
-        <Icon name="notes" size={15} /> Notes{unread && <i className="notesdot" aria-hidden="true" />}
-      </button>
+      {tab
+        ? <Tab icon="notes" label="Notes" on={open} dot={!!unread} onClick={() => { setOpen(true); markSeen() }} />
+        : <button className={'btn secondary small notesbtn ' + className} onClick={() => { setOpen(true); markSeen() }} aria-label={unread ? 'Notes (new)' : 'Notes'}>
+          <Icon name="notes" size={15} /> Notes{unread && <i className="notesdot" aria-hidden="true" />}
+        </button>}
       {open && <NotesWindow who={who} onClose={() => { markSeen(); setOpen(false) }} />}
     </>
   )

@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { api, useData } from '../lib/data'
 import { matches } from '../lib/format'
 import { HelpButton, Icon } from './ui'
+import { MobilePage, Tab } from './Mobile'
 
 /*
   Photo helper (phone). Only finds parts and adds or deletes their photos.
@@ -14,8 +15,8 @@ export default function PhotoHelper() {
   const [partId, setPartId] = useState(null)
   const [q, setQ] = useState('')
 
-  if (!data.loaded) return <div className="ph"><div className="loading">Loading…</div></div>
-  if (data.error) return <div className="ph"><div className="card errorcard">Couldn’t load. <button className="btn secondary" onClick={data.reload}>Try again</button></div></div>
+  if (!data.loaded) return <div className="mob"><div className="loading">Loading…</div></div>
+  if (data.error) return <div className="mob"><div className="card errorcard">Couldn’t load. <button className="btn secondary" onClick={data.reload}>Try again</button></div></div>
 
   const { jobs, lines, partById, customerById, photos } = data
   const custName = id => { const c = customerById[id]; return c ? c.short_name || c.name : 'No customer' }
@@ -26,55 +27,59 @@ export default function PhotoHelper() {
   const openJobs = jobs.filter(j => j.status === 'open')
   const job = jobId && jobs.find(j => j.id === jobId)
 
+  const goTab = t => { setTab(t); setJobId(null); window.scrollTo(0, 0) }
   return (
-    <div className="ph">
-      <header className="phhead">
-        {job ? <button className="phback" onClick={() => setJobId(null)} aria-label="Back"><Icon name="back" /></button> : null}
-        <b>{job ? `Job ${job.job_number}` : 'LIF Photos'}</b>
-        <div className="spacer" />
-        <HelpButton title="Photos help">
-          <p>• <b>Parts</b> shows every part on an open job. Type a part number or customer to find any part. <b>By job</b> lets you pick a job first.</p>
+    <MobilePage
+      eyebrow={job ? custName(job.customer_id) + (job.customer_po ? ` · PO ${job.customer_po}` : '') : 'LIF Photos'}
+      title={job ? `Job ${job.job_number}` : tab === 'parts' ? 'Parts' : 'Jobs'}
+      left={job ? <button className="mback" onClick={() => setJobId(null)} aria-label="Back"><Icon name="back" size={20} />Jobs</button> : null}
+      right={<HelpButton round title="Photos help">
+          <p>• <b>Parts</b> shows every part on an open job. Type a part number or customer to find any part. <b>By job</b> lets you pick a job first. Switch between them with the buttons at the bottom.</p>
           <p>• Tap <b>Take photo</b> to use the camera, or <b>Choose photos</b> to pick from the phone’s pictures. Photos are made smaller automatically before they upload.</p>
           <p>• Tap a photo to see it bigger. You can delete it from there.</p>
           <p>• Tip: add this page to your home screen so it opens like an app.</p>
-        </HelpButton>
-      </header>
-
+        </HelpButton>}
+      tabs={<>
+        <Tab icon="parts" label="Parts" on={tab === 'parts'} onClick={() => goTab('parts')} />
+        <Tab icon="jobs" label="By job" on={tab === 'jobs'} onClick={() => goTab('jobs')} />
+      </>}
+    >
       {job ? (
-        <>
-          <div className="phsub">{custName(job.customer_id)}{job.customer_po ? ` · PO ${job.customer_po}` : ''}</div>
+        <div className="mlist">
           {lines.filter(l => l.job_id === job.id).map(l => {
             const p = partById[l.part_id]
             if (!p) return null
             const n = photoCount(p.id)
             return (
-              <button key={l.id} className="phrow" onClick={() => setPartId(p.id)}>
+              <button key={l.id} className="mrow" onClick={() => setPartId(p.id)}>
                 <span><b>{p.part_number}</b><small>{l.finish || p.finish || ''}</small></span>
                 <em className={n ? '' : 'none'}>{n ? `${n} photo${n === 1 ? '' : 's'}` : 'No photos'}</em>
+                <span className="mchev" aria-hidden="true">›</span>
               </button>
             )
           })}
-        </>
+        </div>
       ) : (
         <>
-          <div className="drvtabs">
-            <button className={tab === 'parts' ? 'on' : ''} onClick={() => setTab('parts')}>Parts</button>
-            <button className={tab === 'jobs' ? 'on' : ''} onClick={() => setTab('jobs')}>By job</button>
-          </div>
-          {tab === 'jobs' && openJobs.map(j => {
-            const n = lines.filter(l => l.job_id === j.id).length
-            return (
-              <button key={j.id} className="phrow" onClick={() => setJobId(j.id)}>
-                <span><b>Job {j.job_number}</b><small>{custName(j.customer_id)}{j.customer_po ? ` · PO ${j.customer_po}` : ''}</small></span>
-                <em>{n} part{n === 1 ? '' : 's'}</em>
-              </button>
-            )
-          })}
-          {tab === 'jobs' && !openJobs.length && <div className="muted phempty">No open jobs.</div>}
+          {tab === 'jobs' && openJobs.length > 0 && (
+            <div className="mlist">
+              {openJobs.map(j => {
+                const n = lines.filter(l => l.job_id === j.id).length
+                return (
+                  <button key={j.id} className="mrow" onClick={() => setJobId(j.id)}>
+                    <span><b>Job {j.job_number}</b><small>{custName(j.customer_id)}{j.customer_po ? ` · PO ${j.customer_po}` : ''}</small></span>
+                    <em>{n} part{n === 1 ? '' : 's'}</em>
+                    <span className="mchev" aria-hidden="true">›</span>
+                  </button>
+                )
+              })}
+            </div>
+          )}
+          {tab === 'jobs' && !openJobs.length && <div className="mempty"><Icon name="jobs" size={30} /><div>No open jobs.</div></div>}
           {tab === 'parts' && <SearchParts q={q} setQ={setQ} onPick={(pid, jid) => { setJobId(jid || null); setPartId(pid) }} custName={custName} photoCount={photoCount} />}
         </>
       )}
-    </div>
+    </MobilePage>
   )
 }
 
@@ -100,20 +105,25 @@ function SearchParts({ q, setQ, onPick, custName, photoCount }) {
     : openRows
   return (
     <>
-      <input className="phsearch" type="search" placeholder="Search part # or customer" value={q} onChange={e => setQ(e.target.value)} />
-      {!searching && <div className="phlabel">Parts on open jobs</div>}
-      {rows.map(r => {
-        const p = partsById[r.part_id]
-        if (!p) return null
-        const n = photoCount(p.id)
-        return (
-          <button key={p.id} className="phrow" onClick={() => onPick(p.id, r.job?.id)}>
-            <span><b>{p.part_number}</b><small>{custName(p.customer_id)}{r.finish || p.finish ? ` · ${r.finish || p.finish}` : ''}{r.job ? ` · Job ${r.job.job_number}` : ''}</small></span>
-            <em className={n ? '' : 'none'}>{n ? `${n} photo${n === 1 ? '' : 's'}` : 'No photos'}</em>
-          </button>
-        )
-      })}
-      {!rows.length && <div className="muted phempty">{searching ? 'No parts match.' : 'No parts on open jobs. Search to find any part.'}</div>}
+      <label className="msearch"><Icon name="search" size={17} /><input type="search" placeholder="Search part # or customer" value={q} onChange={e => setQ(e.target.value)} /></label>
+      {!searching && <div className="msection">Parts on open jobs</div>}
+      {rows.length > 0 && (
+        <div className="mlist">
+          {rows.map(r => {
+            const p = partsById[r.part_id]
+            if (!p) return null
+            const n = photoCount(p.id)
+            return (
+              <button key={p.id} className="mrow" onClick={() => onPick(p.id, r.job?.id)}>
+                <span><b>{p.part_number}</b><small>{custName(p.customer_id)}{r.finish || p.finish ? ` · ${r.finish || p.finish}` : ''}{r.job ? ` · Job ${r.job.job_number}` : ''}</small></span>
+                <em className={n ? '' : 'none'}>{n ? `${n} photo${n === 1 ? '' : 's'}` : 'No photos'}</em>
+                <span className="mchev" aria-hidden="true">›</span>
+              </button>
+            )
+          })}
+        </div>
+      )}
+      {!rows.length && <div className="mempty"><Icon name="search" size={30} /><div>{searching ? 'No parts match.' : 'No parts on open jobs. Search to find any part.'}</div></div>}
     </>
   )
 }
@@ -148,16 +158,14 @@ function PartPhotos({ partId, jobId, onBack }) {
     try { await api.deletePhoto(p); await reload(); say('Photo deleted') } catch (err) { say('Could not delete: ' + err.message, true) }
   }
 
-  if (!part) return <div className="ph"><button className="btn secondary" onClick={onBack}>Back</button></div>
+  if (!part) return <div className="mob"><button className="btn secondary" onClick={onBack}>Back</button></div>
   const cust = customerById[part.customer_id]
   return (
-    <div className="ph">
-      <header className="phhead">
-        <button className="phback" onClick={onBack} aria-label="Back"><Icon name="back" /></button>
-        <b>{part.part_number}</b>
-      </header>
-      <div className="phsub">{cust ? cust.short_name || cust.name : 'No customer'}{part.finish ? ` · ${part.finish}` : ''}{job ? ` · Job ${job.job_number}` : ''}</div>
-
+    <MobilePage
+      eyebrow={(cust ? cust.short_name || cust.name : 'No customer') + (part.finish ? ` · ${part.finish}` : '') + (job ? ` · Job ${job.job_number}` : '')}
+      title={part.part_number}
+      left={<button className="mback" onClick={onBack} aria-label="Back"><Icon name="back" size={20} />Back</button>}
+    >
       <div className="phbtns">
         <button className="btn primary" disabled={!!busy} onClick={() => cam.current?.click()}><Icon name="camera" size={18} /> Take photo</button>
         <button className="btn secondary" disabled={!!busy} onClick={() => pick.current?.click()}><Icon name="plus" size={18} /> Choose photos</button>
@@ -187,6 +195,6 @@ function PartPhotos({ partId, jobId, onBack }) {
           </div>
         </div>
       )}
-    </div>
+    </MobilePage>
   )
 }

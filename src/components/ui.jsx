@@ -145,11 +145,13 @@ export const UIContext = createContext(null)
 export const useUI = () => useContext(UIContext)
 
 /* "? Help" button that opens instructions for the screen it sits on */
-export function HelpButton({ title = 'Help', children }) {
+export function HelpButton({ title = 'Help', children, round = false }) {
   const [open, setOpen] = useState(false)
   return (
     <>
-      <button className="btn secondary helpbtn" onClick={() => setOpen(true)} aria-label="Help">? Help</button>
+      {round
+        ? <button className="mround help" onClick={() => setOpen(true)} aria-label="Help">?</button>
+        : <button className="btn secondary helpbtn" onClick={() => setOpen(true)} aria-label="Help">? Help</button>}
       {open && (
         <div className="overlay center" style={{ zIndex: 90 }} onMouseDown={e => { if (e.target === e.currentTarget) setOpen(false) }}>
           <div className="modal" role="dialog" aria-label={title}>

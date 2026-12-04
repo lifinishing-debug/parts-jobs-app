@@ -2,9 +2,14 @@ import { useState } from 'react'
 import { api, useData } from '../lib/data'
 import { addDays, dow, isWeekend, longDay, md, occursOn, today, weekDays, weekStart } from '../lib/dates'
 import { entryLook, partLabel, stageLook, vendDueOf, vendorShort } from '../lib/board'
-import { HelpButton, HotTag, Thumb } from './ui'
+import { HelpButton, HotTag, Icon, Thumb } from './ui'
 import DatePickerButton from './DatePicker'
 import SharedNotes, { LiveDot } from './SharedNotes'
+import { MobilePage, Sheet, Tab } from './Mobile'
+
+// Color for the stripe on a card (white stages get grey so the stripe still shows)
+const lightness = hex => { const h = (hex || '#fff').replace('#', ''); const n = parseInt(h.length === 3 ? h.split('').map(c => c + c).join('') : h, 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255 }
+const stripe = L => (lightness(L.bg) > 0.85 ? '#aeaeb2' : L.bg)
 
 /*
   Driver view (phone). Shows stops and parts in slot order for a day, and what is at each vendor.
@@ -20,8 +25,8 @@ export default function Driver() {
   const [saving, setSaving] = useState(false)
   const [stopOpen, setStopOpen] = useState(null) // { id, day } of the stop whose details are showing
 
-  if (!data.loaded) return <div className="drv"><div className="loading">Loading…</div></div>
-  if (data.error) return <div className="drv"><div className="card errorcard">Couldn’t load. <button className="btn secondary" onClick={data.reload}>Try again</button></div></div>
+  if (!data.loaded) return <div className="mob"><div className="loading">Loading…</div></div>
+  if (data.error) return <div className="mob"><div className="card errorcard">Couldn’t load. <button className="btn secondary" onClick={data.reload}>Try again</button></div></div>
 
   const { stageById, stageByKey, lineById, jobById, vendors, vendorById, mainPhotoByPart } = data
   const items = data.bitems.map(it => {
@@ -43,18 +48,19 @@ export default function Driver() {
     return rows.sort((a, b) => a.slot - b.slot)
   }
 
-  const PartRow = ({ x }) => {
+  const PartRow = ({ x, num }) => {
     const L = stageLook(x.stage)
     const ph = mainPhotoByPart[x.line.part_id]
     return (
-      <div className="drvrow tap" role="button" tabIndex={0} onClick={() => setOpen(x.id)} style={{ background: L.bg, color: L.fg, borderColor: L.border, borderStyle: L.style }}>
-        <Thumb photo={ph} size={44} />
-        <div className="drvtext">
+      <div className="mcard tap" role="button" tabIndex={0} onClick={() => setOpen(x.id)} style={{ '--stripe': stripe(L) }}>
+        {num != null && <span className="mnum">{num}</span>}
+        <Thumb photo={ph} size={46} />
+        <div className="mcardtext">
           <b>{partLabel(x.line, data, { withJob: false })}</b>
-          <small>{x.stage?.key === 'done' ? '✓ ' : ''}{L.name}</small>
+          <span className="mpill" style={{ background: L.bg, color: L.fg, borderColor: L.border, borderStyle: L.style }}>{x.stage?.key === 'done' ? '✓ ' : ''}{L.name}</span>
         </div>
         {x.line.hot && <HotTag />}
-        <span className="drvchev" aria-hidden="true">›</span>
+        <span className="mchev" aria-hidden="true">›</span>
       </div>
     )
   }
@@ -63,66 +69,71 @@ export default function Driver() {
   const marks = new Set([...items.filter(x => x.loc === 'day' && x.day).map(x => x.day), ...data.bentries.filter(e => e.kind === 'stop' && !e.repeat).map(e => e.day)])
 
   return (
-    <div className="drv">
-      <header className="drvhead">
-        <b>LIF Driver</b>
-        <div className="spacer" />
-        <LiveDot />
-        <SharedNotes who="Driver" />
-        <HelpButton title="Driver help">
+    <MobilePage
+      eyebrow="LIF Driver"
+      title={tab === 'day' ? 'Schedule' : 'Vendors'}
+      left={<LiveDot />}
+      right={<HelpButton round title="Driver help">
           <p>• <b>Schedule</b> shows your stops for the chosen day, in order. Light blue is a stop; parts show in the color the office gave them.</p>
           <p>• Tap the week button to open a month calendar and pick any day (days with stops have a dot). Use ‹ › to move a week at a time, then tap a day.</p>
           <p>• <b>Vendors</b> shows what is at each vendor right now.</p>
           <p>• Tap a part to see its details and photos, and to change its <b>status</b> (color). Tap a photo to see it larger.</p>
           <p>• Tap a stop to see its description. You can add to it or change it.</p>
+          <p>• To close a details panel, tap ×, tap outside it, or drag it down.</p>
+          <p>• Use the buttons at the bottom to switch between <b>Schedule</b>, <b>Vendors</b> and <b>Notes</b>.</p>
           <p>• <b>Notes</b> is a notepad shared with the office. A dot means the office wrote something new.</p>
           <p>• You can change a part’s status, a stop’s description and the shared notes. Call the office for anything else.</p>
-        </HelpButton>
-      </header>
-
-      <div className="drvtabs">
-        <button className={tab === 'day' ? 'on' : ''} onClick={() => setTab('day')}>Schedule</button>
-        <button className={tab === 'vendors' ? 'on' : ''} onClick={() => setTab('vendors')}>Vendors</button>
-      </div>
-
+        </HelpButton>}
+      tabs={<>
+        <Tab icon="calendar" label="Schedule" on={tab === 'day'} onClick={() => { setTab('day'); window.scrollTo(0, 0) }} />
+        <Tab icon="vendors" label="Vendors" on={tab === 'vendors'} onClick={() => { setTab('vendors'); window.scrollTo(0, 0) }} />
+        <SharedNotes who="Driver" tab />
+      </>}
+    >
       {tab === 'day' && (
         <>
-          <div className="drvweeks">
-            <button aria-label="Previous week" className="drvstep" onClick={() => setDay(addDays(day, -7))}>‹</button>
-            <DatePickerButton className="drvpick" label={weekOf === thisWeek ? 'This week' : weekOf === addDays(thisWeek, 7) ? 'Next week' : `Week of ${md(weekOf)}`} value={day} week marks={marks} onPick={setDay} />
-            <button aria-label="Next week" className="drvstep" onClick={() => setDay(addDays(day, 7))}>›</button>
-            {day !== today() && <button className="drvtoday" onClick={() => setDay(today())}>Today</button>}
+          <div className="mweek">
+            <button aria-label="Previous week" className="mround" onClick={() => setDay(addDays(day, -7))}><Icon name="back" size={18} /></button>
+            <DatePickerButton className="mweekpick" label={weekOf === thisWeek ? 'This week' : weekOf === addDays(thisWeek, 7) ? 'Next week' : `Week of ${md(weekOf)}`} value={day} week marks={marks} onPick={setDay} />
+            <button aria-label="Next week" className="mround flip" onClick={() => setDay(addDays(day, 7))}><Icon name="back" size={18} /></button>
+            {day !== today() && <button className="mtoday" onClick={() => setDay(today())}>Today</button>}
           </div>
-          <div className="drvdays">
-            {days.map(d => (
-              <button key={d} className={(d === day ? 'on ' : '') + (isWeekend(d) ? 'wk' : '')} onClick={() => setDay(d)}>
-                <span>{dow(d)}</span><b>{md(d)}</b>
-                {scheduleFor(d).length > 0 && <i>{scheduleFor(d).length}</i>}
-              </button>
-            ))}
+          <div className="mdays">
+            {days.map(d => {
+              const n = scheduleFor(d).length
+              return (
+                <button key={d} className={(d === day ? 'on ' : '') + (isWeekend(d) ? 'wk ' : '') + (d === today() ? 'now' : '')} onClick={() => setDay(d)}>
+                  <span>{dow(d).slice(0, 3)}</span><b>{Number(d.slice(8))}</b>
+                  <i className={n ? '' : 'none'}>{n || ''}</i>
+                </button>
+              )
+            })}
           </div>
-          <h2 className="drvday">{longDay(day)}{day === today() ? ' · Today' : ''}</h2>
+          <div className="msection">{longDay(day)}{day === today() ? ' · Today' : ''}</div>
           {sched.map((r, i) => r.kind === 'stop'
             ? (
-              <div key={'s' + r.e.id + i} className="drvnumwrap"><span className="drvnum">{i + 1}</span>
-                <div className="drvrow tap" role="button" tabIndex={0} onClick={() => setStopOpen({ id: r.e.id, day })} style={{ background: entryLook(r.e).bg, color: entryLook(r.e).fg, borderColor: entryLook(r.e).border }}>
-                  <div className="drvtext"><b>{r.e.label || vendorById[r.e.vendor_id]?.name || 'Stop'}</b><small>{(r.e.slot ?? 0) < 0 ? 'All day · ' : ''}Stop{r.e.notes ? ` · ${r.e.notes}` : ''}</small></div>
-                  <span className="drvchev" aria-hidden="true">›</span>
+              <div key={'s' + r.e.id + i} className="mcard tap stop" role="button" tabIndex={0} onClick={() => setStopOpen({ id: r.e.id, day })} style={{ '--stripe': entryLook(r.e).border }}>
+                <span className="mnum">{i + 1}</span>
+                <span className="mstopicon" style={{ background: entryLook(r.e).bg, color: entryLook(r.e).fg }}><Icon name="vendors" size={20} /></span>
+                <div className="mcardtext">
+                  <b>{r.e.label || vendorById[r.e.vendor_id]?.name || 'Stop'}</b>
+                  <small>{(r.e.slot ?? 0) < 0 ? 'All day · ' : ''}Stop{r.e.notes ? ` · ${r.e.notes}` : ''}</small>
                 </div>
+                <span className="mchev" aria-hidden="true">›</span>
               </div>
             )
-            : <div key={'p' + r.x.id} className="drvnumwrap"><span className="drvnum">{i + 1}</span><PartRow x={r.x} /></div>)}
-          {!sched.length && <div className="muted" style={{ padding: 20, textAlign: 'center' }}>Nothing scheduled.</div>}
+            : <PartRow key={'p' + r.x.id} x={r.x} num={i + 1} />)}
+          {!sched.length && <div className="mempty"><Icon name="calendar" size={30} /><div>Nothing scheduled.</div></div>}
         </>
       )}
 
       {tab === 'vendors' && vendors.map(v => {
         const list = atVendor.filter(x => x.loc === 'vendor' && x.vendor_id === v.id)
         return (
-          <section key={v.id} className="drvvendor">
-            <h3>{v.name}{v.short_name && v.short_name !== v.name ? <small> ({vendorShort(v)})</small> : null}<em>{list.length}</em></h3>
+          <section key={v.id} className="mgroup">
+            <div className="msection">{v.name}{v.short_name && v.short_name !== v.name ? <small> ({vendorShort(v)})</small> : null}<em>{list.length}</em></div>
             {list.map(x => <PartRow key={x.id} x={x} />)}
-            {!list.length && <div className="muted small" style={{ padding: '4px 2px 10px' }}>Nothing here.</div>}
+            {!list.length && <div className="mnone">Nothing here.</div>}
           </section>
         )
       })}
@@ -143,13 +154,7 @@ export default function Driver() {
           setSaving(false)
         }
         return (
-          <div className="drvsheetwrap" onClick={() => setOpen(null)}>
-            <div className="drvsheet" onClick={e => e.stopPropagation()} role="dialog" aria-label="Part details">
-              <div className="drvsheethead">
-                <b>{part?.part_number}</b>{x.line.hot && <HotTag />}
-                <div className="spacer" />
-                <button className="phback" onClick={() => setOpen(null)} aria-label="Close">×</button>
-              </div>
+          <Sheet onClose={() => setOpen(null)} label="Part details" title={part?.part_number} extra={x.line.hot && <HotTag />}>
               <div className="drvfacts">
                 <div><span>Customer</span>{cust?.name || '—'}</div>
                 <div><span>Quantity</span>{x.line.quantity?.toLocaleString()} pcs</div>
@@ -181,8 +186,7 @@ export default function Driver() {
                   ))}
                 </div>
               </>}
-            </div>
-          </div>
+          </Sheet>
         )
       })()}
 
@@ -194,7 +198,7 @@ export default function Driver() {
           <button aria-label="Close">×</button>
         </div>
       )}
-    </div>
+    </MobilePage>
   )
 }
 
@@ -213,13 +217,7 @@ function StopSheet({ id, day, onClose }) {
     try { await api.boardEntry(e.id, { notes: text.trim() || null }); await reload(); onClose() } catch (x) { setErr('Could not save: ' + x.message); setBusy(false) }
   }
   return (
-    <div className="drvsheetwrap" onClick={onClose}>
-      <div className="drvsheet" onClick={ev => ev.stopPropagation()} role="dialog" aria-label="Stop details">
-        <div className="drvsheethead">
-          <b>{e.label || v?.name || 'Stop'}</b>
-          <div className="spacer" />
-          <button className="phback" onClick={onClose} aria-label="Close">×</button>
-        </div>
+    <Sheet onClose={onClose} label="Stop details" title={e.label || v?.name || 'Stop'}>
         <div className="drvfacts">
           <div><span>Day</span>{longDay(day)}{(e.slot ?? 0) < 0 ? ' · all day' : ''}</div>
           {v && addr && <div><span>Address</span><a className="link" href={`https://maps.google.com/?q=${encodeURIComponent(addr)}`} target="_blank" rel="noreferrer">{addr}</a></div>}
@@ -233,7 +231,6 @@ function StopSheet({ id, day, onClose }) {
           <button className="btn secondary" style={{ flex: 1, justifyContent: 'center', height: 46 }} onClick={onClose}>Cancel</button>
           <button className="btn primary" style={{ flex: 1, justifyContent: 'center', height: 46 }} disabled={busy || text === (e.notes || '')} onClick={save}>{busy ? 'Saving…' : 'Save'}</button>
         </div>
-      </div>
-    </div>
+    </Sheet>
   )
 }
