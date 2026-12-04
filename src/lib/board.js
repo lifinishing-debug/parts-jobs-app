@@ -91,11 +91,13 @@ export function groupByJob(list) {
   })
 }
 
-// One color when every part has the same status; otherwise "Mixed" with a bar per part
+// The job shows the status of its part that is furthest behind (earliest in the stage order set in
+// Settings), so it only moves on when every part has. Issue is first in that order, so one part
+// with an issue shows the whole job as Issue.
 export function groupLook(g) {
   const ids = [...new Set(g.items.map(i => i.stage?.id))]
-  if (ids.length === 1) return { ...stageLook(g.items[0].stage), mixed: false }
-  return { bg: '#ffffff', fg: '#202124', border: '#5f6368', style: 'solid', name: 'Mixed', mixed: true, bars: g.items.map(i => stageLook(i.stage).bg) }
+  const behind = g.items.map(i => i.stage).filter(Boolean).sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0))[0]
+  return { ...stageLook(behind), mixed: false, differs: ids.length > 1 }
 }
 
 // "York: Job 1088 · 3 parts · 12/4" (a single-part job keeps the part's own label)

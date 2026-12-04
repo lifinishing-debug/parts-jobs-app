@@ -71,7 +71,7 @@ export default function Driver() {
         <Thumb photo={mainPhotoByPart[g.items[0].line.part_id]} size={44} />
         <div className="drvtext">
           <b>{jobLabel(g, data)}</b>
-          <small>{L.mixed ? 'Mixed' : L.name}</small>
+          <small>{L.name}{L.differs ? ' (parts differ, tap to see)' : ''}</small>
         </div>
         {g.items.some(i => i.line.hot) && <HotTag />}
         <span className="drvchev" aria-hidden="true">›</span>
@@ -101,7 +101,7 @@ export default function Driver() {
           <p>• <b>Schedule</b> shows your stops for the chosen day, in order. Light blue is a stop; parts show in the color the office gave them.</p>
           <p>• Tap the week button to open a month calendar and pick any day (days with stops have a dot). Use ‹ › to move a week at a time, then tap a day.</p>
           <p>• <b>Vendors</b> shows what is at each vendor right now.</p>
-          <p>• Each row is a <b>job</b>. A job with one part opens that part. A job with several parts opens a list: change each part’s <b>status</b> (color), or use <b>Set all parts to</b>. When the parts differ, the job shows <b>Mixed</b>.</p>
+          <p>• Each row is a <b>job</b>. A job with one part opens that part. A job with several parts opens a list: change each part’s <b>status</b> (color), or use <b>Set all parts to</b>. The job shows the status of the part that is furthest behind.</p>
           <p>• Tap a part to see its details and photos. Tap a photo to see it larger.</p>
           <p>• Tap a stop to see its description. You can add to it or change it.</p>
           <p>• <b>Notes</b> is a notepad shared with the office. A dot means the office wrote something new.</p>
@@ -167,7 +167,7 @@ export default function Driver() {
             <div className="drvsheet" onClick={e => e.stopPropagation()} role="dialog" aria-label="Job parts">
               <div className="drvsheethead">
                 <b>Job {g.job.job_number}</b>
-                <span className="gjobstatus" style={{ background: L.bg, color: L.fg, borderColor: L.border, borderStyle: L.style }}>{L.mixed ? 'Mixed' : L.name}</span>
+                <span className="gjobstatus" style={{ background: L.bg, color: L.fg, borderColor: L.border, borderStyle: L.style }}>{L.name}</span>
                 <div className="spacer" />
                 <button className="phback" onClick={() => setOpenJob(null)} aria-label="Close">×</button>
               </div>

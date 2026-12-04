@@ -266,7 +266,7 @@ export default function Board() {
     )
   }
 
-  const legend = [...stages.map(s => ({ ...stageLook(s), name: s.name })), { bg: '#fff', border: '#5f6368', style: 'solid', name: 'Mixed', mixed: true }, { ...STOP, style: 'solid', name: 'Driver stop' }, { ...PERSONAL, style: 'solid', name: 'Personal' }, { ...MAINT, style: 'solid', name: 'Maintenance' }]
+  const legend = [...stages.map(s => ({ ...stageLook(s), name: s.name })), { ...STOP, style: 'solid', name: 'Driver stop' }, { ...PERSONAL, style: 'solid', name: 'Personal' }, { ...MAINT, style: 'solid', name: 'Maintenance' }]
 
   return (
     <div className="gcal">
@@ -286,7 +286,7 @@ export default function Board() {
         <button className="btn secondary small" onClick={toggleSide} aria-pressed={side}>{side ? 'Hide vendors' : 'Show vendors'}</button>
         <HelpButton title="Calendar help">
           <p>• The calendar shows <b>jobs</b>. New jobs land in <b>Unassigned</b>. Drag a job to a vendor or a day; all its parts go with it.</p>
-          <p>• Click a job to set the status of <b>each part</b>, or use <b>Set all parts to</b>. The job’s color follows its parts: when they all have the same status the job shows that color; when they differ it shows <b>Mixed</b> with a small color bar for each part.</p>
+          <p>• Click a job to set the status of <b>each part</b>, or use <b>Set all parts to</b>. The job’s color is the status of its part that is <b>furthest behind</b> (in the order set in Settings), so it only changes once every part has moved on. Issue is first in that order, so one part with an issue shows the whole job as Issue.</p>
           <p>• To send one part somewhere else, click the job and use the box under that part (Unassigned or a vendor). The job then shows in both places, each card holding only the parts that are there.</p>
           <p>• Drag anything anywhere. Dropping on a filled slot, or on the thin line between two, slides the others down. Empty slots stay as spacing.</p>
           <p>• Click an empty slot (or the + between two) to add a <b>vendor stop</b>, a <b>custom</b> item or a <b>personal</b> item. Pick a color, a repeat, and notes. Click any stop or personal item to edit, recolor, duplicate or delete it.</p>
@@ -477,7 +477,7 @@ function JobPopup({ g, data, poNum, customer, onStage, onStageAll, onHot, onEdit
     <div className="gpartpop">
       <div className="gpophead">
         <b>Job {g.job.job_number}</b>
-        <span className="gjobstatus" style={{ background: L.bg, color: L.fg, borderColor: L.border, borderStyle: L.style }}>{L.mixed ? 'Mixed' : L.name}</span>
+        <span className="gjobstatus" style={{ background: L.bg, color: L.fg, borderColor: L.border, borderStyle: L.style }} title={L.differs ? 'The job shows the status of the part that is furthest behind' : ''}>{L.name}</span>
       </div>
       <div className="gfacts">
         <div><span>Customer</span>{customer?.name || '—'}</div>
