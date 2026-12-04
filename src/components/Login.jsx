@@ -169,8 +169,8 @@ export function AccountButton({ here, compact }) {
   }, [open])
   if (!profile) return null
   const first = profile.display_name.split(' ')[0]
-  const pages = [['office', '/', 'Office'], ['driver', '/driver', 'Driver page'], ['photos', '/photos', 'Photos page']]
-    .filter(([k]) => k !== here && (profile.role === 'office' || k !== 'office'))
+  const pages = [['office', '/?desktop=1', here === 'mobile' ? 'Desktop site' : 'Office'], ['mobile', '/m', 'Phone version'], ['driver', '/driver', 'Driver page'], ['photos', '/photos', 'Photos page']]
+    .filter(([k]) => k !== here && (profile.role === 'office' || (k !== 'office' && k !== 'mobile')))
   return (
     <span className="acctwrap">
       <button className={'acctbtn' + (compact ? ' compact' : '')} onClick={() => setOpen(o => !o)} aria-expanded={open} aria-label={`Signed in as ${profile.display_name}`}>

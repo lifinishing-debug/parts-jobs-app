@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { api, useData } from '../lib/data'
 
@@ -17,6 +18,11 @@ const ICONS = {
   search: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16M21 21l-4.35-4.35',
   plus: 'M12 5v14M5 12h14',
   x: 'M18 6L6 18M6 6l12 12',
+  phone: 'M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.5c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z',
+  mail: 'M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM22 6l-10 7L2 6',
+  pin: 'M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0zM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6',
+  more: 'M5 12h.01M12 12h.01M19 12h.01',
+  look: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16M21 21l-4.35-4.35',
   camera: 'M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8',
   print: 'M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6z',
   trash: 'M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6',
@@ -146,12 +152,14 @@ export const UIContext = createContext(null)
 export const useUI = () => useContext(UIContext)
 
 /* "? Help" button that opens instructions for the screen it sits on */
-export function HelpButton({ title = 'Help', children }) {
+export function HelpButton({ title = 'Help', children, round = false }) {
   const [open, setOpen] = useState(false)
   return (
     <>
-      <button className="btn secondary helpbtn" onClick={() => setOpen(true)} aria-label="Help">? Help</button>
-      {open && (
+      {round
+        ? <button className="mround help" onClick={() => setOpen(true)} aria-label="Help">?</button>
+        : <button className="btn secondary helpbtn" onClick={() => setOpen(true)} aria-label="Help">? Help</button>}
+      {open && createPortal(
         <div className="overlay center" style={{ zIndex: 90 }} onMouseDown={e => { if (e.target === e.currentTarget) setOpen(false) }}>
           <div className="modal" role="dialog" aria-label={title}>
             <h3>{title}</h3>
@@ -159,7 +167,7 @@ export function HelpButton({ title = 'Help', children }) {
             <button className="btn primary" style={{ width: '100%', justifyContent: 'center', marginTop: 14 }} onClick={() => setOpen(false)}>Got it</button>
           </div>
         </div>
-      )}
+      , document.body)}
     </>
   )
 }

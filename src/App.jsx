@@ -15,6 +15,7 @@ import PhotoHelper from './components/PhotoHelper'
 import MaintenancePage, { MaintenanceForm } from './components/Maintenance'
 import { AuthProvider, useAuth } from './lib/auth'
 import { AccountButton, FieldHome, LoginScreen, NoAccess, SetupScreen } from './components/Login'
+import OfficeMobile from './components/OfficeMobile'
 import './App.css'
 
 const NAV = [
@@ -51,6 +52,14 @@ function Gate() {
   if (path === '/driver') return <DataProvider><UIContext.Provider value={DRIVER_UI}><Driver /></UIContext.Provider></DataProvider>
   if (path === '/photos') return <DataProvider><UIContext.Provider value={DRIVER_UI}><PhotoHelper /></UIContext.Provider></DataProvider>
   if (profile.role !== 'office') return <FieldHome />
+  // Office on a phone: the phone version (/m). "Desktop site" there remembers the choice on that phone.
+  const params = new URLSearchParams(window.location.search)
+  if (params.get('desktop') === '1') { try { localStorage.setItem('preferDesktop', '1') } catch { /* private mode */ } }
+  if (path === '/m') { try { localStorage.removeItem('preferDesktop') } catch { /* private mode */ } return <DataProvider><UIContext.Provider value={DRIVER_UI}><OfficeMobile /></UIContext.Provider></DataProvider> }
+  let preferDesktop = false
+  try { preferDesktop = localStorage.getItem('preferDesktop') === '1' } catch { /* private mode */ }
+  const phone = window.matchMedia?.('(max-width: 700px)').matches && window.matchMedia?.('(pointer: coarse)').matches
+  if (phone && !preferDesktop && path === '') { window.location.replace('/m'); return null }
   return <DataProvider><Shell /></DataProvider>
 }
 

@@ -5,7 +5,7 @@ import { vendAmt } from '../lib/calc'
 import { dateFmt, money, money0, pct } from '../lib/format'
 import { addressLines, Drawer, Empty, Field, HotTag, Icon, Pill, Stat, Thumb, useUI } from './ui'
 
-const emailsOf = r => {
+export const emailsOf = r => {
   const list = (Array.isArray(r.emails) ? r.emails : []).filter(e => e?.email)
   return list.length ? list : r.email ? [{ email: r.email, label: '' }] : []
 }
