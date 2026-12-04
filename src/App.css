@@ -735,3 +735,7 @@ table.grid tfoot td{font-weight:700;border-bottom:0;border-top:2px solid var(--b
 .userstbl tr.off td{color:#9aa0a6}
 .useracts{white-space:nowrap;text-align:right}
 .useracts .btn{margin-left:6px}
+.partlabel{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+.partlabel label{margin:0}
+.newpartbtn{height:26px;padding:0 10px}
+.pnrev{display:grid;grid-template-columns:1fr 90px;gap:12px}

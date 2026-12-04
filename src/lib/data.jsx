@@ -43,7 +43,7 @@ export function DataProvider({ children }) {
       const [customers, vendors, parts, jobs, lines, lots, photos, pos, finishes, stages, bitems, bentries, bdays, maint, settingsRows] = await Promise.all([
         fetchAll('customers', `id, name, short_name, notes, ${CONTACT}, created_at`),
         fetchAll('vendors', `id, name, short_name, notes, ${CONTACT}, created_at`),
-        fetchAll('parts', 'id, part_number, finish, notes, customer_price, vendor_price, usual_partner_id, customer_id, created_at'),
+        fetchAll('parts', 'id, part_number, rev, finish, notes, customer_price, vendor_price, usual_partner_id, customer_id, created_at'),
         fetchAll('jobs', 'id, job_number, customer_id, customer_po, partner_id, status, notes, customer_total, vendor_total, due_date, paper_date, created_at, updated_at'),
         fetchAll('job_parts', 'id, job_id, part_id, quantity, customer_price, vendor_price, vendor_id, finish, hot, price_type, cost_type, vendor_lot_id, vendor_po_id, due_date, vendor_due_date, created_at'),
         fetchAll('job_vendor_lots', 'id, job_id, vendor_id, amount, note, po_id, created_at'),

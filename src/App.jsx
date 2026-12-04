@@ -1,3 +1,4 @@
+import { partNo } from './lib/partno'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { DataProvider, useData } from './lib/data'
 import { matches, money0 } from './lib/format'
@@ -175,7 +176,7 @@ function GlobalSearch() {
 
   const term = q.trim()
   const res = term ? {
-    parts: parts.filter(p => matches(term, p.part_number, p.finish)).slice(0, 8),
+    parts: parts.filter(p => matches(term, p.part_number, p.rev, p.finish)).slice(0, 8),
     jobs: jobs.filter(j => matches(term, j.job_number, j.customer_po, customerById[j.customer_id]?.name,
       lines.filter(l => l.job_id === j.id).map(l => partById[l.part_id]?.part_number).join(' '))).slice(0, 8),
     customers: customers.filter(c => matches(term, c.name)).slice(0, 5),
@@ -197,7 +198,7 @@ function GlobalSearch() {
           {res.parts.length > 0 && <div className="sr-h">Parts</div>}
           {res.parts.map(p => (
             <div key={p.id} className="sr" onClick={() => pick(() => openPanel({ type: 'part', id: p.id }))}>
-              <Thumb photo={mainPhotoByPart[p.id]} size={30} /><b>{p.part_number}</b> <span className="muted">{[p.finish, customerById[p.customer_id]?.name].filter(Boolean).join(' · ')}</span>
+              <Thumb photo={mainPhotoByPart[p.id]} size={30} /><b>{partNo(p)}</b> <span className="muted">{[p.finish, customerById[p.customer_id]?.name].filter(Boolean).join(' · ')}</span>
             </div>
           ))}
           {res.jobs.length > 0 && <div className="sr-h">Jobs</div>}

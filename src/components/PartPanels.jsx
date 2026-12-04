@@ -1,3 +1,4 @@
+import { partNo } from '../lib/partno'
 import { useState } from 'react'
 import { api, useData } from '../lib/data'
 import { partHistory, partStats, finishesFrom } from '../lib/history'
@@ -28,7 +29,7 @@ export function PartPanel({ id, level, onClose }) {
 
   const remove = async () => {
     if (hist.length) { toast('This part is on jobs, so it can’t be deleted. Remove it from those jobs first.', 'error'); return }
-    if (!confirm(`Delete part ${part.part_number}? Its photos are deleted too.`)) return
+    if (!confirm(`Delete part ${partNo(part)}? Its photos are deleted too.`)) return
     try { await api.deletePart(id, photos.filter(p => p.part_id === id)); await reload(); toast('Part deleted'); onClose() }
     catch (e) { toast('Could not delete part: ' + e.message, 'error') }
   }
@@ -39,7 +40,7 @@ export function PartPanel({ id, level, onClose }) {
 
   return (
     <Drawer level={level} wide onClose={onClose}
-      title={<span className="titlethumb"><Thumb photo={mainPhotoByPart[id]} size={44} /> Part {part.part_number}</span>}
+      title={<span className="titlethumb"><Thumb photo={mainPhotoByPart[id]} size={44} /> Part {partNo(part)}</span>}
       subtitle={<>{cust ? <a className="link" onClick={() => openPanel({ type: 'customer', id: cust.id })}>{cust.name}</a> : 'No customer'} · {part.finish || 'No finish set'} · Main vendor: {vend ? <a className="link" onClick={() => openPanel({ type: 'vendor', id: vend.id })}>{vend.name}</a> : 'none'}</>}
       footer={<>
         <button className="btn secondary" onClick={remove}><Icon name="trash" size={16} /> Delete</button>
@@ -108,6 +109,7 @@ export function PartForm({ id, customerId, level, onClose, onSaved }) {
   const p = id ? partById[id] : null
   const [f, setF] = useState({
     part_number: p?.part_number ?? '',
+    rev: p?.rev ?? '',
     customer_id: p?.customer_id ?? customerId ?? '',
     finish: p?.finish ?? '',
     usual_partner_id: p?.usual_partner_id ?? '',
@@ -126,13 +128,15 @@ export function PartForm({ id, customerId, level, onClose, onSaved }) {
     try {
       const saved = await api.savePart(id, {
         ...f,
+        part_number: f.part_number.trim(),
+        rev: f.rev.trim() || null,
         customer_id: f.customer_id || null,
         usual_partner_id: f.usual_partner_id || null,
         customer_price: n(f.customer_price),
         vendor_price: n(f.vendor_price),
       })
       await reload()
-      toast(`Part ${saved.part_number} saved`)
+      toast(`Part ${partNo(saved)} saved`)
       onClose()
       if (onSaved) onSaved(saved)
       else if (!id) openPanel({ type: 'part', id: saved.id })
@@ -143,15 +147,18 @@ export function PartForm({ id, customerId, level, onClose, onSaved }) {
   }
 
   return (
-    <Drawer level={level} title={id ? `Edit part ${p?.part_number}` : 'New part'} onClose={onClose}
+    <Drawer level={level} title={id ? `Edit part ${partNo(p)}` : 'New part'} onClose={onClose}
       footer={<>
         <button className="btn secondary" onClick={onClose}>Cancel</button>
         <div className="spacer" />
         <button className="btn primary" disabled={!valid || saving} onClick={save}>{saving ? 'Saving…' : 'Save part'}</button>
       </>}>
       <div className="formgrid">
-        <Field label="Part number" required hint={dupe ? 'This customer already has a part with that number.' : null}><input value={f.part_number} onChange={set('part_number')} autoFocus /></Field>
-        <Field label="Customer">
+        <div className="pnrev">
+          <Field label="Part number" required hint={dupe ? 'This customer already has a part with that number.' : null}><input value={f.part_number} onChange={set('part_number')} autoFocus /></Field>
+          <Field label="Rev"><input value={f.rev} onChange={set('rev')} placeholder="e.g. A" /></Field>
+        </div>
+        <Field label="Customer" hint={!f.customer_id ? 'No customer picked. Pick one so this part shows under that customer.' : null}>
           <select value={f.customer_id} onChange={set('customer_id')}>
             <option value="">No specific customer</option>
             {customers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}

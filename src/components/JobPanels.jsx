@@ -1,3 +1,4 @@
+import { partNo } from '../lib/partno'
 import { useState } from 'react'
 import { api, useData } from '../lib/data'
 import { money, nextJobNumber, num } from '../lib/format'
@@ -146,7 +147,7 @@ export function EditLinePanel({ lineId, level, onClose }) {
 
   return (
     <Drawer level={level} onClose={onClose}
-      title={<span className="titlethumb"><Thumb photo={mainPhotoByPart[l.part_id]} size={40} /> {p?.part_number} on job {job?.job_number}</span>}
+      title={<span className="titlethumb"><Thumb photo={mainPhotoByPart[l.part_id]} size={40} /> {partNo(p)} on job {job?.job_number}</span>}
       subtitle="Changes here only affect this job, not the part or its price history."
       footer={<>
         <button className="btn secondary" onClick={onClose}>Cancel</button>

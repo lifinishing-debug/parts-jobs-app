@@ -1,3 +1,4 @@
+import { partNo } from '../lib/partno'
 import { UsersCard } from './Login'
 import { useEffect, useMemo, useState } from 'react'
 import { api, useData } from '../lib/data'
@@ -89,7 +90,7 @@ export function PartsPage() {
   const [q, setQ] = useState('')
   const [cust, setCust] = useState('')
   const rows = parts
-    .filter(p => (!cust || p.customer_id === cust) && matches(q, p.part_number, p.finish, p.notes, customerById[p.customer_id]?.name))
+    .filter(p => (!cust || p.customer_id === cust) && matches(q, p.part_number, p.rev, p.finish, p.notes, customerById[p.customer_id]?.name))
     .map(p => {
       const h = partHistory(p.id, data)
       return { p, h, s: partStats(h) }
@@ -114,7 +115,7 @@ export function PartsPage() {
             <tbody>
               {rows.map(({ p, h, s }) => (
                 <tr key={p.id} className="click" onClick={() => openPanel({ type: 'part', id: p.id })}>
-                  <td><span className="partcell"><Thumb photo={mainPhotoByPart[p.id]} size={34} /><span className="link">{p.part_number}</span></span></td>
+                  <td><span className="partcell"><Thumb photo={mainPhotoByPart[p.id]} size={34} /><span className="link">{partNo(p)}</span></span></td>
                   <td>{customerById[p.customer_id]?.name || '—'}</td><td>{p.finish || '—'}</td><td>{vendorById[p.usual_partner_id]?.name || '—'}</td>
                   <Range r={s.price} c="cc" />
                   <Range r={s.cost1} c="vc" />

@@ -1,3 +1,4 @@
+import { partNo } from '../lib/partno'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { api, useData } from '../lib/data'
 import { addDays, dow, isWeekend, longDay, md, occursOn, parse, repeatLabel, repeatOptions, today, weekDays, weekStart } from '../lib/dates'
@@ -456,7 +457,7 @@ function PartPopup({ it, data, poNum, customer, onStage, onHot, onEditLine, onJo
     <div className="gpartpop">
       <div className="gpophead"><b>{partLabel(it.line, data)}</b>{it.line.hot && <HotTag />}</div>
       <div className="gfacts">
-        <div><span>Part #</span><b style={{ fontSize: 15 }}>{data.partById[it.line.part_id]?.part_number || '—'}</b></div>
+        <div><span>Part #</span><b style={{ fontSize: 15 }}>{partNo(data.partById[it.line.part_id]) || '—'}</b></div>
         <div><span>Customer</span>{customer?.name || '—'}</div>
         <div><span>Customer PO</span>{it.job.customer_po || '—'}</div>
         <div><span>Job</span>{it.job.job_number}{poNum ? ` · Vendor PO ${poNum}` : ''}</div>

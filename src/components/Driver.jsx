@@ -1,3 +1,4 @@
+import { partNo } from '../lib/partno'
 import { useState } from 'react'
 import { api, useData } from '../lib/data'
 import { addDays, dow, isWeekend, longDay, md, occursOn, today, weekDays, weekStart } from '../lib/dates'
@@ -148,7 +149,7 @@ export default function Driver() {
           <div className="drvsheetwrap" onClick={() => setOpen(null)}>
             <div className="drvsheet" onClick={e => e.stopPropagation()} role="dialog" aria-label="Part details">
               <div className="drvsheethead">
-                <b>{part?.part_number}</b>{x.line.hot && <HotTag />}
+                <b>{partNo(part)}</b>{x.line.hot && <HotTag />}
                 <div className="spacer" />
                 <button className="phback" onClick={() => setOpen(null)} aria-label="Close">×</button>
               </div>

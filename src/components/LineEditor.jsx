@@ -1,3 +1,4 @@
+import { partNo } from '../lib/partno'
 import { useData } from '../lib/data'
 import { lineDefaults, finishesFrom } from '../lib/history'
 import { custAmt, vendAmt } from '../lib/calc'
@@ -57,14 +58,16 @@ export default function LineEditor({ lines, setLines, customerId }) {
           <div className="lenum">{i + 1}</div>
           <div className="legrid">
             <div className="field span2">
-              <label>Part</label>
+              <div className="partlabel">
+                <label>Part</label>
+                <button type="button" className="btn secondary small newpartbtn" onClick={() => newPart(l.key)}><Icon name="plus" size={13} /> New part</button>
+              </div>
               <div className="partpick">
                 <Thumb photo={mainPhotoByPart[l.part_id]} size={38} />
-                <select value={l.part_id} onChange={e => (e.target.value === '__new' ? newPart(l.key) : pickPart(l.key, e.target.value))}>
+                <select value={l.part_id} onChange={e => pickPart(l.key, e.target.value)}>
                   <option value="">Choose a part</option>
-                  {mine.length > 0 && <optgroup label="This customer’s parts">{mine.map(p => <option key={p.id} value={p.id}>{p.part_number}{p.finish ? ' · ' + p.finish : ''}</option>)}</optgroup>}
-                  <optgroup label={mine.length ? 'Other parts' : 'All parts'}>{others.map(p => <option key={p.id} value={p.id}>{p.part_number}{p.finish ? ' · ' + p.finish : ''}</option>)}</optgroup>
-                  <option value="__new">+ New part…</option>
+                  {mine.length > 0 && <optgroup label="This customer’s parts">{mine.map(p => <option key={p.id} value={p.id}>{partNo(p)}</option>)}</optgroup>}
+                  <optgroup label={mine.length ? 'Other parts' : 'All parts'}>{others.map(p => <option key={p.id} value={p.id}>{partNo(p)}</option>)}</optgroup>
                 </select>
               </div>
             </div>

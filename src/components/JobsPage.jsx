@@ -1,3 +1,4 @@
+import { partNo } from '../lib/partno'
 import { useEffect, useMemo, useState } from 'react'
 import { api, useData } from '../lib/data'
 import { custAmt, vendAmt } from '../lib/calc'
@@ -102,7 +103,7 @@ function JobDetail({ job, onBack }) {
     catch (e) { toast('Could not delete job: ' + e.message, 'error') }
   }
   const removeLine = l => {
-    if (!confirm(`Remove ${partById[l.part_id]?.part_number || 'this part'} from the job?`)) return
+    if (!confirm(`Remove ${partNo(partById[l.part_id]) || 'this part'} from the job?`)) return
     run(() => api.deleteLine(l.id), 'Line removed, totals updated')
   }
   const priceText = l => (l.price_type === 'lot' ? <>Lot <b className="cc">{money(l.customer_price)}</b></> : <span className="cc">{unit(l.customer_price)}</span>)
@@ -158,7 +159,7 @@ function JobDetail({ job, onBack }) {
                           <span className="partcell">
                             <Thumb photo={mainPhotoByPart[l.part_id]} size={32} onClick={e => { e.stopPropagation(); openPanel({ type: 'part', id: l.part_id }) }} />
                             <span>
-                              <a className="link" onClick={e => { e.stopPropagation(); openPanel({ type: 'part', id: l.part_id }) }}>{p?.part_number || '(deleted part)'}</a> {l.hot && <HotTag />}
+                              <a className="link" onClick={e => { e.stopPropagation(); openPanel({ type: 'part', id: l.part_id }) }}>{partNo(p) || '(deleted part)'}</a> {l.hot && <HotTag />}
                               <div className="duerow">
                                 <DueButton label="Cust" title="Customer due date" value={l.due_date || job.due_date || null} empty="+ due" onChange={v => run(() => api.updateLine(l.id, { due_date: v }), v ? 'Customer due date set' : 'Customer due date cleared')} />
                                 <DueButton label="Vend" title="Vendor due date (prints on the vendor PO)" className="vend" value={l.vendor_due_date || null} empty="+ due" onChange={v => run(() => api.updateLine(l.id, { vendor_due_date: v }), v ? 'Vendor due date set' : 'Vendor due date cleared')} />

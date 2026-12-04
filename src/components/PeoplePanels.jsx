@@ -1,3 +1,4 @@
+import { partNo } from '../lib/partno'
 import { useState } from 'react'
 import { api, useData } from '../lib/data'
 import { vendAmt } from '../lib/calc'
@@ -78,7 +79,7 @@ export function CustomerPanel({ id, level, onClose }) {
                 const lastJob = pl.map(l => jobs.find(j => j.id === l.job_id)).filter(Boolean).sort((a, b) => new Date(b.created_at) - new Date(a.created_at))[0]
                 return (
                   <tr key={p.id} className="click" onClick={() => openPanel({ type: 'part', id: p.id })}>
-                    <td><span className="partcell"><Thumb photo={mainPhotoByPart[p.id]} size={30} /><span className="link">{p.part_number}</span></span></td>
+                    <td><span className="partcell"><Thumb photo={mainPhotoByPart[p.id]} size={30} /><span className="link">{partNo(p)}</span></span></td>
                     <td>{p.finish || '—'}</td><td className="num cc">{p.customer_price != null ? money(p.customer_price) : '—'}</td>
                     <td className="num">{new Set(pl.map(l => l.job_id)).size}</td><td>{lastJob ? dateFmt(lastJob.created_at) : '—'}</td>
                   </tr>
@@ -103,7 +104,7 @@ export function VendorPanel({ id, level, onClose }) {
 
   const byJob = {}
   const add = (jobId) => (byJob[jobId] ??= { job: jobById[jobId], cost: 0, parts: [] })
-  lines.filter(l => l.vid === id && jobById[l.job_id]).forEach(l => { const r = add(l.job_id); r.cost += vendAmt(l); r.parts.push(partById[l.part_id]?.part_number) })
+  lines.filter(l => l.vid === id && jobById[l.job_id]).forEach(l => { const r = add(l.job_id); r.cost += vendAmt(l); r.parts.push(partNo(partById[l.part_id])) })
   const rows = Object.values(byJob).sort((a, b) => new Date(b.job.created_at) - new Date(a.job.created_at))
   const openRows = rows.filter(r => r.job.status === 'open')
   const myPos = pos.filter(p => p.vendor_id === id).sort((a, b) => b.po_number - a.po_number)

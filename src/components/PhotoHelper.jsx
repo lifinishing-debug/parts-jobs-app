@@ -1,3 +1,4 @@
+import { partNo } from '../lib/partno'
 import { useMemo, useRef, useState } from 'react'
 import { api, useData } from '../lib/data'
 import { matches } from '../lib/format'
@@ -51,7 +52,7 @@ export default function PhotoHelper() {
             const n = photoCount(p.id)
             return (
               <button key={l.id} className="phrow" onClick={() => setPartId(p.id)}>
-                <span><b>{p.part_number}</b><small>{l.finish || p.finish || ''}</small></span>
+                <span><b>{partNo(p)}</b><small>{l.finish || p.finish || ''}</small></span>
                 <em className={n ? '' : 'none'}>{n ? `${n} photo${n === 1 ? '' : 's'}` : 'No photos'}</em>
               </button>
             )
@@ -98,7 +99,7 @@ function SearchParts({ q, setQ, onPick, custName, photoCount }) {
   const partsById = useMemo(() => Object.fromEntries(parts.map(p => [p.id, p])), [parts])
   const searching = q.trim().length > 0
   const rows = searching
-    ? parts.filter(p => matches(q, p.part_number, custName(p.customer_id))).slice(0, 80).map(p => ({ part_id: p.id, job: openRows.find(r => r.part_id === p.id)?.job, finish: p.finish }))
+    ? parts.filter(p => matches(q, p.part_number, p.rev, custName(p.customer_id))).slice(0, 80).map(p => ({ part_id: p.id, job: openRows.find(r => r.part_id === p.id)?.job, finish: p.finish }))
     : openRows
   return (
     <>
@@ -110,7 +111,7 @@ function SearchParts({ q, setQ, onPick, custName, photoCount }) {
         const n = photoCount(p.id)
         return (
           <button key={p.id} className="phrow" onClick={() => onPick(p.id, r.job?.id)}>
-            <span><b>{p.part_number}</b><small>{custName(p.customer_id)}{r.finish || p.finish ? ` · ${r.finish || p.finish}` : ''}{r.job ? ` · Job ${r.job.job_number}` : ''}</small></span>
+            <span><b>{partNo(p)}</b><small>{custName(p.customer_id)}{r.finish || p.finish ? ` · ${r.finish || p.finish}` : ''}{r.job ? ` · Job ${r.job.job_number}` : ''}</small></span>
             <em className={n ? '' : 'none'}>{n ? `${n} photo${n === 1 ? '' : 's'}` : 'No photos'}</em>
           </button>
         )
@@ -156,7 +157,7 @@ function PartPhotos({ partId, jobId, onBack }) {
     <div className="ph">
       <header className="phhead">
         <button className="phback" onClick={onBack} aria-label="Back"><Icon name="back" /></button>
-        <b>{part.part_number}</b>
+        <b>{partNo(part)}</b>
       </header>
       <div className="phsub">{cust ? cust.short_name || cust.name : 'No customer'}{part.finish ? ` · ${part.finish}` : ''}{job ? ` · Job ${job.job_number}` : ''}</div>
 

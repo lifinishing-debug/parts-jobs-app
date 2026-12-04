@@ -1,3 +1,4 @@
+import { partNo } from '../lib/partno'
 import { useState } from 'react'
 import { api, useData } from '../lib/data'
 import { custAmt, vendAmt } from '../lib/calc'
@@ -60,7 +61,7 @@ function CustomerDoc({ doc, job, jobLines, date }) {
             const p = partById[l.part_id]
             return (
               <tr key={l.id}>
-                <td>{p?.part_number}</td><td>{l.finish || p?.finish || '—'}</td>
+                <td>{partNo(p)}</td><td>{l.finish || p?.finish || '—'}</td>
                 <td className="num">{l.quantity?.toLocaleString()}</td>
                 {doc.prices && <><td className="num">{l.price_type === 'lot' ? `Lot (${l.quantity?.toLocaleString()} pcs)` : unit(l.customer_price)}</td><td className="num">{money(custAmt(l))}</td></>}
               </tr>
@@ -104,7 +105,7 @@ function JobSheet({ job, jobLines, date }) {
             return (
               <tr key={l.id}>
                 <td>{ph && <img className="pdthumb" src={ph.thumb_path || ph.storage_path} alt="" />}</td>
-                <td><b>{p?.part_number}</b>{l.hot && <span className="pdhottag">HOT</span>}{p?.notes && <div className="pdpartnote">{p.notes}</div>}</td>
+                <td><b>{partNo(p)}</b>{l.hot && <span className="pdhottag">HOT</span>}{p?.notes && <div className="pdpartnote">{p.notes}</div>}</td>
                 <td>{l.finish || p?.finish || '—'}</td>
                 <td className="num">{l.quantity?.toLocaleString()}</td>
                 <td>{d(l.due_date || job.due_date)}</td>
@@ -201,7 +202,7 @@ function PoDoc({ poNum, vendor, rows, lot, total, settings, partById, mainPhotoB
               <tr key={l.id}>
                 <td>{ph && <img className="pdthumb" src={ph.thumb_path || ph.storage_path} alt="" />}</td>
                 <td>{jobById[l.job_id]?.job_number}</td>
-                <td><b>{p?.part_number}</b>{p?.notes && <div className="pdpartnote">{p.notes}</div>}</td>
+                <td><b>{partNo(p)}</b>{p?.notes && <div className="pdpartnote">{p.notes}</div>}</td>
                 <td>{l.finish || p?.finish || '—'}</td>
                 <td className="num">{l.quantity?.toLocaleString()}</td>
                 <td>{l.vendor_due_date ? paperDay(l.vendor_due_date) : ''}</td>
@@ -320,7 +321,7 @@ export function VendorPoPanel({ jobId, vendorId, poId, onClose }) {
   const create = async () => {
     setBusy(true)
     try {
-      const snapshot = chosen.map(l => ({ job: jobById[l.job_id]?.job_number, part: partById[l.part_id]?.part_number, qty: l.quantity, finish: l.finish || partById[l.part_id]?.finish, cost_type: lot ? 'group' : l.cost_type, vendor_price: l.vendor_price, hot: l.hot }))
+      const snapshot = chosen.map(l => ({ job: jobById[l.job_id]?.job_number, part: partNo(partById[l.part_id]), qty: l.quantity, finish: l.finish || partById[l.part_id]?.finish, cost_type: lot ? 'group' : l.cost_type, vendor_price: l.vendor_price, hot: l.hot }))
       const po = await api.createPo({ vendorId: vid, lineIds: chosen.map(l => l.id), lot: lot ? { amount: lot.amount, note: lotNote } : null, total, snapshot, poDate: newPoDate })
       await reload()
       toast(`PO ${po.po_number} created`)
@@ -367,7 +368,7 @@ export function VendorPoPanel({ jobId, vendorId, poId, onClose }) {
                       <input type="checkbox" checked={picked.includes(l.id)} onChange={() => toggle(l.id)} />
                       <Thumb photo={mainPhotoByPart[l.part_id]} size={32} />
                       <div style={{ flex: 1 }}>
-                        <b>{p?.part_number}</b> {l.hot && <HotTag />} <span className="muted">· {l.quantity?.toLocaleString()} pcs · {l.finish || p?.finish || 'no finish'}</span>
+                        <b>{partNo(p)}</b> {l.hot && <HotTag />} <span className="muted">· {l.quantity?.toLocaleString()} pcs · {l.finish || p?.finish || 'no finish'}</span>
                       </div>
                       <div className="num">{l.cost_type === 'lot' ? <>Lot <span className="vc">{money(l.vendor_price)}</span></> : <><span className="vc">{unit(l.vendor_price)}</span> ea</>} <span className="muted">= <span className="vc">{money(vendAmt(l))}</span></span></div>
                     </label>

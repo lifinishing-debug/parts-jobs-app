@@ -1,3 +1,4 @@
+import { partNo } from './partno'
 // Shared helpers for the Parts Board and the driver view.
 import { md } from './dates'
 
@@ -40,7 +41,7 @@ export function partLabel(line, data, { withJob = true, withPo = false, withPart
   const bits = [
     `${cust ? cust.short_name || cust.name : 'No customer'}:`,
     line.quantity?.toLocaleString(),
-    withPart ? part?.part_number : '',
+    withPart ? partNo(part) : '',
     finishShortOf(line.finish || part?.finish, data),
     due ? md(due) : '',
     withJob ? job?.job_number : '',
