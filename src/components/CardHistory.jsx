@@ -44,10 +44,14 @@ function load({ jobId, entryId, limit }) {
 export function CardHistory({ jobId, entryId, refresh = '', showParts = true }) {
   const [rows, setRows] = useState(null)
   const [open, setOpen] = useState(false)
+  // Check right away, again shortly after a change (the save may still be on its way),
+  // and every few seconds while the pop-up is open (changes by others show up too)
   useEffect(() => {
     let off = false
-    const t = setTimeout(() => load({ jobId, entryId, limit: 60 }).then(r => { if (!off) setRows(collapse(r)) }), 400)
-    return () => { off = true; clearTimeout(t) }
+    const get = () => load({ jobId, entryId, limit: 60 }).then(r => { if (!off) setRows(collapse(r)) })
+    const timers = [0, 900, 2500].map(ms => setTimeout(get, ms))
+    const poll = setInterval(get, 5000)
+    return () => { off = true; timers.forEach(clearTimeout); clearInterval(poll) }
   }, [jobId, entryId, refresh])
   if (!rows || !rows.length) return null
   const line = r => <>{r.detail}{showParts && r.parts.length ? <span className="muted"> ({r.parts.join(', ')})</span> : null} <span className="chwho">by {first(r.who_name)} · {when(r.at)}</span></>
