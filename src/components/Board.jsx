@@ -1,3 +1,4 @@
+import { CardHistory } from './CardHistory'
 import { partNo } from '../lib/partno'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { api, useData } from '../lib/data'
@@ -553,6 +554,7 @@ function JobPopup({ g, data, poNum, customer, onStage, onStageAll, onHot, onIssu
           </div>
         </div>
       )}
+      <CardHistory jobId={g.job.id} refresh={g.items.map(i => `${i.stage?.id}${i.loc}${i.day}${i.vendor_id}${i.line.hot}${i.line.issue}`).join('|')} />
       <div className="gpopacts">
         <button className="btn secondary small" onClick={onJob}>Open job</button>
         {onPool && <button className="btn ghost small" onClick={onPool}>Back to Unassigned</button>}
@@ -654,6 +656,7 @@ function EntryEditor({ ed, vendors, onSave, onDelete, onDuplicate, onClose }) {
         <textarea rows="2" placeholder="Add description" value={notes} onChange={ev => setNotes(ev.target.value)} aria-label="Description" />
       </div>
       {err && <div className="gerr">{err}</div>}
+      {e && <CardHistory entryId={e.id} showParts={false} refresh={`${e.day}${e.label}${e.notes}`} />}
       <div className="geditfoot">
         <span className="muted small">{allDay ? 'Top of the day, above the slots' : e ? '' : ed.insert ? 'Goes between two slots' : `Slot ${(ed.slot < 0 ? 0 : ed.slot) + 1}`}</span>
         <div className="spacer" />

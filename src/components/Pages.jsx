@@ -1,3 +1,4 @@
+import { CardHistoryCard } from './CardHistory'
 import { partNo } from '../lib/partno'
 import { UsersCard } from './Login'
 import { DEFAULT_INVOICE_MESSAGE, DEFAULT_PO_MESSAGE } from './EmailWindow'
@@ -352,6 +353,7 @@ export function SettingsPage() {
       <FinishesCard />
       <MaterialsCard />
       <UsersCard />
+      <CardHistoryCard />
       <PhonePagesCard />
       <PhotoShrinkCard />
       <ShortNamesCard kind="customers" />

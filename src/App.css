@@ -1141,3 +1141,16 @@ td.oncal input{width:18px;height:18px;cursor:pointer}
 .nchg.added{background:#fef3c7}
 .nchg.removed{background:#fde8e7;color:#c5221f;text-decoration:line-through}
 .nchgtag{display:inline-block;font-size:11px;font-weight:700;text-decoration:none;margin-right:6px;padding:0 5px;border-radius:4px;background:rgba(0,0,0,.08)}
+
+/* Calendar card history */
+.cardhist{margin-top:10px;padding-top:8px;border-top:1px solid var(--border);font-size:13px;color:#3c4043}
+.chlast{line-height:1.4}
+.chwho{color:#5f6368}
+.chlink{border:0;background:none;color:#1a73e8;cursor:pointer;padding:2px 0;font-size:13px}
+.chlink:hover{text-decoration:underline}
+.chlist{list-style:none;margin:4px 0 0;padding:0;max-height:160px;overflow:auto}
+.chlist li{padding:3px 0;border-top:1px dashed #e8eaed}
+.chtable{width:100%;border-collapse:collapse;font-size:14px}
+.chtable th{text-align:left;font-size:12px;color:#5f6368;padding:6px 8px;border-bottom:1px solid var(--border)}
+.chtable td{padding:6px 8px;border-bottom:1px solid #f1f3f4;vertical-align:top}
+.chtable td:first-child{white-space:nowrap;color:#5f6368}
