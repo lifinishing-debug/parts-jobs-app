@@ -467,15 +467,23 @@ function monthTitle(days) {
 function Popover({ rect, onClose, width, children }) {
   const ref = useRef(null)
   const [pos, setPos] = useState({ left: -9999, top: 0 })
+  // Keep the whole pop-up on screen, also when it grows (history loads, History opened)
   useLayoutEffect(() => {
-    const h = ref.current?.offsetHeight || 300
-    const vw = window.innerWidth, vh = window.innerHeight
-    let left = rect.right + 8
-    if (left + width > vw - 8) left = rect.left - width - 8
-    if (left < 8) left = Math.max(8, Math.min(vw - width - 8, rect.left))
-    let top = Math.min(rect.top, vh - h - 8)
-    if (top < 8) top = 8
-    setPos({ left, top })
+    const place = () => {
+      const h = ref.current?.offsetHeight || 300
+      const vw = window.innerWidth, vh = window.innerHeight
+      let left = rect.right + 8
+      if (left + width > vw - 8) left = rect.left - width - 8
+      if (left < 8) left = Math.max(8, Math.min(vw - width - 8, rect.left))
+      let top = Math.min(rect.top, vh - h - 8)
+      if (top < 8) top = 8
+      setPos(p => (p.left === left && p.top === top ? p : { left, top }))
+    }
+    place()
+    const ro = typeof ResizeObserver !== 'undefined' && ref.current ? new ResizeObserver(place) : null
+    ro?.observe(ref.current)
+    window.addEventListener('resize', place)
+    return () => { ro?.disconnect(); window.removeEventListener('resize', place) }
   }, [rect, width])
   useEffect(() => {
     const down = e => { if (ref.current && !ref.current.contains(e.target) && !e.target.closest?.('.overlay')) onClose() }

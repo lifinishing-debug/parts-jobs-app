@@ -148,6 +148,27 @@ export const useData = () => useContext(DataContext)
 
 const clean = obj => Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, typeof v === 'string' ? (v.trim() || null) : v]))
 
+async function joinExistingCard(jobId, added) {
+  if (!added.length) return
+  const [{ data: job }, { data: all }] = await Promise.all([
+    supabase.from('jobs').select('id, partner_id').eq('id', jobId).maybeSingle(),
+    supabase.from('job_parts').select('id, vendor_id').eq('job_id', jobId),
+  ])
+  const vidOf = l => l.vendor_id || job?.partner_id || null
+  const addedIds = added.map(a => a.id)
+  const older = (all || []).filter(l => !addedIds.includes(l.id))
+  if (!older.length) return
+  const { data: items } = await supabase.from('board_items').select('*').in('job_part_id', older.map(l => l.id))
+  for (const a of added) {
+    const v = vidOf(a)
+    const sameVendor = older.filter(l => vidOf(l) === v).map(l => l.id)
+    const card = (items || []).filter(i => sameVendor.includes(i.job_part_id) && (i.loc === 'day' || i.loc === 'vendor'))
+      .sort((x, y) => String(y.updated_at || '').localeCompare(String(x.updated_at || '')))[0]
+    if (!card) continue
+    await supabase.from('board_items').update({ loc: card.loc, day: card.day, vendor_id: card.vendor_id, slot: card.slot, updated_at: new Date().toISOString() }).eq('job_part_id', a.id)
+  }
+}
+
 export const api = {
   async saveCustomer(id, fields) {
     const row = clean(fields)
@@ -208,7 +229,11 @@ export const api = {
   // Job line prices never change the part's own prices.
   async addLines(jobId, lines) {
     if (!lines.length) return
-    check(await supabase.from('job_parts').insert(lines.map(l => ({ ...l, job_id: jobId }))))
+    const res = await supabase.from('job_parts').insert(lines.map(l => ({ ...l, job_id: jobId }))).select('id, vendor_id')
+    check(res)
+    // A new line joins the job's card that is already on the calendar for the same vendor
+    // (instead of starting a separate card in Unassigned). Best effort: never blocks adding the line.
+    try { await joinExistingCard(jobId, res.data || []) } catch { /* the line still lands in Unassigned */ }
   },
   async updateLine(id, fields) {
     check(await supabase.from('job_parts').update(fields).eq('id', id))
