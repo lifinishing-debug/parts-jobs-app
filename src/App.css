@@ -1058,3 +1058,48 @@ html.mobroot,html.mobroot body{background:#f2f2f7}
 .mob .vc{color:#c92a2a;font-weight:700}
 .mob .mc{color:#2b8a3e;font-weight:700}
 .mob .mrow em.cc{color:#1864ab}
+.starbtn{border:0;background:none;font-size:20px;line-height:1;color:#bdc1c6;cursor:pointer;padding:2px 6px;border-radius:6px}
+.starbtn:hover{background:#f1f3f4;color:#f9ab00}
+.starbtn.on{color:#f9ab00}
+.btn.staron{color:#b06000;border-color:#f9ab00}
+
+/* ===== Email window ===== */
+.emailwin{width:640px;max-width:calc(100vw - 24px);max-height:calc(100vh - 40px);overflow:auto}
+.emtest{background:#fef7e0;border:1px solid #f9ab00;color:#594300;border-radius:8px;padding:8px 12px;font-size:13px;margin-bottom:12px}
+.emhead{margin-bottom:10px}
+.emkind{font-size:12px;text-transform:uppercase;letter-spacing:.5px;color:#5f6368;font-weight:700}
+.emcompany{font-size:24px;font-weight:800;line-height:1.2;margin:2px 0}
+.emcompany.big{font-size:32px;color:#1a73e8}
+.emlbl{font-size:12px;font-weight:700;color:#5f6368;margin:12px 0 4px}
+.emaddrs{display:flex;flex-direction:column;gap:6px}
+.emaddr{display:flex;align-items:center;gap:8px;border:1px solid #dadce0;border-radius:8px;padding:8px 10px}
+.emaddr>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.emaddr small{color:#5f6368}
+.emaddr label{display:inline-flex;align-items:center;gap:4px;font-size:13px;border:1px solid #dadce0;border-radius:14px;padding:2px 10px;cursor:pointer}
+.emaddr label.on{background:#e8f0fe;border-color:#1a73e8;color:#1967d2;font-weight:700}
+.emaddr.extra{border-style:dashed;border-color:#f9ab00}
+.emextra{display:flex;gap:6px;margin-top:8px}
+.emextra input,.eminput{flex:1;width:100%;box-sizing:border-box;border:1px solid #8d9096;border-radius:8px;padding:8px 10px;font:inherit}
+.emattach{display:flex;align-items:center;gap:6px;margin-top:10px;font-size:13px;color:#3c4043;background:#f1f3f4;border-radius:8px;padding:8px 10px}
+.emwarn{margin-top:10px;background:#fef7e0;border-left:4px solid #f9ab00;padding:8px 12px;border-radius:0 8px 8px 0;font-size:13.5px}
+.emwarn.bad{background:#fce8e6;border-left-color:#d93025;color:#a50e0e}
+.emhist{margin-top:10px;font-size:12px;color:#5f6368}
+.embtns{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+.emconfirm{text-align:center;padding:6px 0 4px}
+.emdoc{font-size:15px;color:#3c4043;margin:4px 0 12px}
+.emtable{margin:0 auto;text-align:left;border-collapse:collapse;font-size:14px;max-width:100%}
+.emtable th{color:#5f6368;font-weight:700;padding:5px 12px 5px 0;vertical-align:top;white-space:nowrap}
+.emtable td{padding:5px 0;word-break:break-word}
+.emcheck{display:flex;align-items:flex-start;gap:8px;margin-top:12px;font-weight:600}
+.emsend{height:46px;font-size:16px;padding:0 22px}
+.emhold{display:flex;align-items:center;gap:16px;padding:10px 0}
+.emcount{width:64px;height:64px;border-radius:50%;background:#1a73e8;color:#fff;font-size:28px;font-weight:800;display:grid;place-items:center;flex:none}
+.emundo{height:48px;font-size:17px;padding:0 30px;background:#d93025;border-color:#d93025}
+.emresult{font-size:18px;font-weight:700;padding:16px 0}
+.emresult.sent{color:#137333}.emresult.failed{color:#c5221f}.emresult.cancelled{color:#5f6368}
+.emmode{display:flex;align-items:center;justify-content:space-between;gap:16px;border-radius:10px;padding:12px 14px}
+.emmode.test{background:#fef7e0;border:1px solid #f9ab00}
+.emmode.live{background:#e6f4ea;border:1px solid #34a853}
+.emlog td{font-size:12.5px}
+.emstatus{font-weight:700}
+.emstatus.sent{color:#137333}.emstatus.failed{color:#c5221f}.emstatus.cancelled{color:#5f6368}.emstatus.holding,.emstatus.sending{color:#b06000}

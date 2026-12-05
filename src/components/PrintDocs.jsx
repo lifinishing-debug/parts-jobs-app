@@ -1,3 +1,4 @@
+import EmailWindow from './EmailWindow'
 import { partNo } from '../lib/partno'
 import { useState } from 'react'
 import { api, useData } from '../lib/data'
@@ -6,7 +7,7 @@ import { dateFmt, money, num, unit } from '../lib/format'
 import { iso, parse, today } from '../lib/dates'
 
 const paperDay = d => (d ? parse(d) : new Date()).toLocaleDateString('en-US')
-import { addressLines, HotTag, Icon, Thumb, useUI } from './ui'
+import { addressLines, HotTag, Icon, Thumb, useUI, VendorOptions } from './ui'
 
 const DOCS = [
   { key: 'packing', title: 'Packing List', to: 'Ship to' },
@@ -87,7 +88,7 @@ function CustomerDoc({ doc, job, jobLines, date, photos }) {
     ? [['Invoice #', job.invoice_number || job.job_number], ['Date', paperDay(date)], ['Due date', paperDay(addDaysIso(date, terms))], ['Terms', terms ? `Net ${terms}` : 'Due on receipt']]
     : [['Date', paperDay(date)], ['Job #', job.job_number], ['Customer PO', job.customer_po]]
   return (
-    <div className="printdoc pd2">
+    <div className="printdoc pd2" data-doc={doc.key}>
       <CompanyHead settings={settings} title={doc.title} meta={meta} />
       <div className="pdtwo2">
         <AddressBox label={doc.to} r={cust} />
@@ -236,12 +237,13 @@ function JobSheet({ job, jobLines, date }) {
 }
 
 export default function PrintPanel({ jobId, sheet, onClose }) {
-  const { jobById, lines, reload } = useData()
+  const { jobById, lines, reload, customerById } = useData()
   const { toast } = useUI()
   const [pick, setPick] = useState(sheet ? { sheet: true, packing: false, cert: false, invoice: false } : { sheet: false, packing: true, cert: true, invoice: true })
   const job = jobById[jobId]
   const [date, setDate] = useState(job?.paper_date || today())
   const [invNum, setInvNum] = useState(job?.invoice_number || '')
+  const [emailing, setEmailing] = useState(false)
   const [packPics, setPackPics] = useState(() => { try { return localStorage.getItem('packPics') === '1' } catch { return false } })
   const togglePackPics = v => { setPackPics(v); try { localStorage.setItem('packPics', v ? '1' : '0') } catch { /* private mode */ } }
   if (!job) return null
@@ -283,9 +285,16 @@ export default function PrintPanel({ jobId, sheet, onClose }) {
           {pick.invoice && <label className="check">Invoice # <input className="invnum" value={invNum} placeholder={job.job_number} onChange={e => setInvNum(e.target.value)} onBlur={saveInvNum} /></label>}
           <div className="spacer" />
           {pick.invoice && job.status === 'open' && <span className="muted small">Printing marks the job invoiced</span>}
+          {pick.invoice && <button className="btn secondary" onClick={async () => { await saveInvNum(); setEmailing(true) }}><Icon name="mail" size={16} /> Email invoice</button>}
           <button className="btn primary" disabled={!any} onClick={print}><Icon name="print" size={16} /> Print</button>
           <button className="btn secondary" onClick={onClose}>Close</button>
         </div>
+        {emailing && (
+          <EmailWindow docType="invoice" docId={job.id} docLabel={`Invoice ${job.invoice_number || invNum || job.job_number}`}
+            summary={`${jobLines.length} line${jobLines.length === 1 ? '' : 's'} · ${money(jobLines.reduce((t, l) => t + custAmt(l), 0))}`}
+            company={customerById[job.customer_id]} vars={{ INVOICE: job.invoice_number || invNum || job.job_number, CUSTPO: job.customer_po || '' }}
+            getNode={() => document.querySelector('.printdoc[data-doc="invoice"]')} onClose={() => setEmailing(false)} />
+        )}
         {pick.sheet && <JobSheet job={job} jobLines={jobLines} date={date} />}
         {chosen.map(d => <CustomerDoc key={d.key} doc={d} job={job} jobLines={jobLines} date={date} photos={packPics} />)}
       </div>
@@ -296,7 +305,7 @@ export default function PrintPanel({ jobId, sheet, onClose }) {
 /* The printed vendor PO. Never shows our job #, the customer's name or the customer's PO. */
 function PoDoc({ poNum, vendor, rows, lot, total, settings, partById, status, date }) {
   return (
-    <div className="printdoc pd2">
+    <div className="printdoc pd2" data-doc="po">
       <CompanyHead settings={settings} title="Purchase Order" meta={[['PO #', <b key="p">{poNum || 'assigned when created'}{status === 'void' ? ' (VOID)' : ''}</b>], ['PO date', paperDay(date)]]} />
       <div className="pdtwo2">
         <AddressBox label="Vendor" r={vendor} />
@@ -338,6 +347,7 @@ function PoDoc({ poNum, vendor, rows, lot, total, settings, partById, status, da
   With poId: view, print, edit the lot charge, or void an existing PO.
 */
 export function VendorPoPanel({ jobId, vendorId, poId, onClose }) {
+  const [emailing, setEmailing] = useState(false)
   const data = useData()
   const { jobs, jobById, lines, lots, vendors, vendorById, partById, customerById, mainPhotoByPart, pos, settings, reload } = data
   const { toast } = useUI()
@@ -388,6 +398,7 @@ export function VendorPoPanel({ jobId, vendorId, poId, onClose }) {
             <div className="spacer" />
             {lot && po.status !== 'void' && !editLot && <button className="btn secondary" onClick={() => setEditLot({ amount: lot.amount, note: lot.note || '' })}>Edit lot charge</button>}
             {po.status !== 'void' && <button className="btn secondary" onClick={voidIt}>Void PO</button>}
+            {po.status !== 'void' && <button className="btn secondary" onClick={() => setEmailing(true)}><Icon name="mail" size={16} /> Email PO</button>}
             <button className="btn primary" onClick={() => window.print()}><Icon name="print" size={16} /> Print</button>
             <button className="btn secondary" onClick={onClose}>Close</button>
           </div>
@@ -403,6 +414,12 @@ export function VendorPoPanel({ jobId, vendorId, poId, onClose }) {
           )}
           {lot && <LotShares rows={rows} lot={lot} jobById={jobById} />}
           <PoDoc date={poDateOf(po)} poNum={po.po_number} status={po.status} vendor={vendorById[po.vendor_id]} rows={rows} lot={lot} total={total} settings={settings} partById={partById} mainPhotoByPart={mainPhotoByPart} jobById={jobById} />
+          {emailing && (
+            <EmailWindow docType="po" docId={po.id} docLabel={`PO ${po.po_number}`}
+              summary={`${rows.length} part${rows.length === 1 ? '' : 's'} · ${money(total)}`}
+              company={vendorById[po.vendor_id]} vars={{ PO: po.po_number }}
+              getNode={() => document.querySelector('.printdoc[data-doc="po"]')} onClose={() => setEmailing(false)} />
+          )}
         </div>
       </div>
     )
@@ -444,7 +461,7 @@ export function VendorPoPanel({ jobId, vendorId, poId, onClose }) {
         <div className="printtools">
           <b>New vendor PO</b>
           <select value={vid} onChange={e => { setVid(e.target.value); setPicked([]) }}>
-            {vendors.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
+            <VendorOptions vendors={vendors} />
           </select>
           <label className="check">PO date <input type="date" value={newPoDate} onChange={e => e.target.value && setNewPoDate(e.target.value)} /></label>
           <label className="check"><input type="checkbox" checked={withInvoiced} onChange={e => setWithInvoiced(e.target.checked)} /> Include invoiced jobs</label>

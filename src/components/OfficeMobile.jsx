@@ -5,7 +5,7 @@ import { custDueOf, entryLook, GCOLORS, groupByJob, groupLook, jobLabel, stageLo
 import { custAmt, vendAmt } from '../lib/calc'
 import { dateFmt, matches, money, unit } from '../lib/format'
 import { partNo } from '../lib/partno'
-import { HelpButton, HotTag, Icon, IssueTag, Thumb, addressLines } from './ui'
+import { HelpButton, HotTag, Icon, IssueTag, Thumb, addressLines, VendorOptions } from './ui'
 import { MobilePage, Sheet, Tab } from './Mobile'
 import SharedNotes, { LiveDot } from './SharedNotes'
 import { AccountButton } from './Login'
@@ -293,7 +293,7 @@ function CardSheet({ ids, onClose, onLine, onJob }) {
       <select className="mselect" value="" onChange={e => e.target.value && move(e.target.value)} aria-label="Move this card">
         <option value="">Choose where…</option>
         <option value="pool">Unassigned</option>
-        {data.vendors.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
+        <VendorOptions vendors={data.vendors} />
       </select>
       <div className="mprice" style={{ marginTop: 8 }}>
         <input className="mselect" style={{ marginTop: 0 }} type="date" value={onDay} onChange={e => setOnDay(e.target.value)} aria-label="Day" />
@@ -345,7 +345,7 @@ function AddEntrySheet({ day, onClose }) {
       </div>
       {kind === 'vendor' && (
         <label className="mfield"><span>Vendor</span>
-          <select value={vendorId} onChange={e => setVendorId(e.target.value)}><option value="">Choose a vendor…</option>{data.vendors.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}</select>
+          <select value={vendorId} onChange={e => setVendorId(e.target.value)}><option value="">Choose a vendor…</option><VendorOptions vendors={data.vendors} /></select>
         </label>
       )}
       <label className="mfield"><span>{kind === 'vendor' ? 'Title (optional)' : 'Title'}</span><input value={label} onChange={e => setLabel(e.target.value)} placeholder={kind === 'personal' ? 'e.g. Dentist 2pm' : 'e.g. Pick up racks'} /></label>
@@ -514,7 +514,7 @@ function LineSheet({ id, onClose }) {
     <Sheet onClose={onClose} label="Edit line" title={partNo(p) || 'Part'} extra={<small className="muted">Job {job?.job_number}</small>}>
       <div className="mgrid2">
         <label className="mfield"><span>Qty (pcs)</span><input type="number" inputMode="numeric" min="1" value={f.quantity} onChange={set('quantity')} /></label>
-        <label className="mfield"><span>Vendor</span><select value={f.vendor_id} onChange={set('vendor_id')}><option value="">None</option>{data.vendors.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}</select></label>
+        <label className="mfield"><span>Vendor</span><select value={f.vendor_id} onChange={set('vendor_id')}><option value="">None</option><VendorOptions vendors={data.vendors} /></select></label>
       </div>
       <label className="mfield"><span>Finish</span>
         <input list="mfinishes" value={f.finish} onChange={set('finish')} placeholder={p?.finish || 'Choose or type a finish'} />

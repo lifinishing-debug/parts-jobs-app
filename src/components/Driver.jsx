@@ -158,6 +158,7 @@ export default function Driver() {
 
       {tab === 'vendors' && vendors.map(v => {
         const list = groupByJob(atVendor.filter(x => x.loc === 'vendor' && x.vendor_id === v.id))
+        if (!v.starred && !list.length) return null
         return (
           <section key={v.id} className="drvvendor">
             <h3>{v.name}{v.short_name && v.short_name !== v.name ? <small> ({vendorShort(v)})</small> : null}<em>{list.length}</em></h3>

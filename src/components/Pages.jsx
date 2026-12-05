@@ -1,5 +1,7 @@
 import { partNo } from '../lib/partno'
 import { UsersCard } from './Login'
+import { DEFAULT_INVOICE_MESSAGE, DEFAULT_PO_MESSAGE } from './EmailWindow'
+import { supabase } from '../supabase'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { api, useData } from '../lib/data'
 import { custAmt, vendAmt } from '../lib/calc'
@@ -170,30 +172,36 @@ export function CustomersPage() {
 }
 
 export function VendorsPage() {
-  const { vendors, lines, jobs } = useData()
-  const { openPanel } = useUI()
+  const { vendors, lines, jobs, reload } = useData()
+  const { openPanel, toast } = useUI()
   const [q, setQ] = useState('')
+  const [onlyStarred, setOnlyStarred] = useState(false)
+  const star = async v => {
+    try { await api.starVendor(v.id, !v.starred); await reload(); toast(v.starred ? `${v.name} is off the calendar` : `${v.name} is on the calendar`) }
+    catch (e) { toast('Could not save: ' + e.message, 'error') }
+  }
   const openIds = new Set(jobs.filter(j => j.status === 'open').map(j => j.id))
   const costs = vendorCosts(openIds, lines)
   return (
     <>
-      <div className="pagehead"><h1>Vendors</h1><div className="spacer" /><HelpButton title="Vendors help"><p>• Click a vendor to see the parts waiting for them and their POs.</p><p>• Create PO lets you pick lines from several jobs, even different customers, onto one PO.</p><p>• A vendor can have several emails. The first one in the list prints on the PO.</p></HelpButton><button className="btn primary" onClick={() => openPanel({ type: 'vendor-form' })}><Icon name="plus" size={16} /> New vendor</button></div>
+      <div className="pagehead"><h1>Vendors</h1><div className="spacer" /><HelpButton title="Vendors help"><p>• Click a vendor to see the parts waiting for them and their POs.</p><p>• Create PO lets you pick lines from several jobs, even different customers, onto one PO.</p><p>• A vendor can have several emails. The first one in the list prints on the PO.</p><p>• <b>★ Star</b> the vendors you use: only starred vendors get a column on the calendar, and they’re listed first when you pick a vendor anywhere in the app. Other vendors still show on the calendar while they have work there.</p></HelpButton><button className="btn primary" onClick={() => openPanel({ type: 'vendor-form' })}><Icon name="plus" size={16} /> New vendor</button></div>
       <div className="card">
-        <div className="listtools"><input placeholder="Search vendors" value={q} onChange={e => setQ(e.target.value)} /></div>
+        <div className="listtools"><input placeholder="Search vendors" value={q} onChange={e => setQ(e.target.value)} /><label className="check"><input type="checkbox" checked={onlyStarred} onChange={e => setOnlyStarred(e.target.checked)} /> Starred only</label></div>
         <div className="tablewrap">
           <table className="grid">
-            <thead><tr><th>Vendor</th><th>Contact</th><th>Phone</th><th>Notes</th><th className="num">Open jobs</th><th className="num">Lines not on a PO</th><th className="num">Cost on open jobs</th></tr></thead>
+            <thead><tr><th style={{ width: 44 }} title="Starred vendors get a column on the calendar">★</th><th>Vendor</th><th>Contact</th><th>Phone</th><th>Notes</th><th className="num">Open jobs</th><th className="num">Lines not on a PO</th><th className="num">Cost on open jobs</th></tr></thead>
             <tbody>
-              {vendors.filter(v => matches(q, v.name, v.contact_name, v.notes, v.city)).map(v => {
+              {vendors.filter(v => (!onlyStarred || v.starred) && matches(q, v.name, v.contact_name, v.notes, v.city)).map(v => {
                 const openJobs = new Set(lines.filter(l => l.vid === v.id && openIds.has(l.job_id)).map(l => l.job_id))
                 return (
                   <tr key={v.id} className="click" onClick={() => openPanel({ type: 'vendor', id: v.id })}>
+                    <td><button className={'starbtn' + (v.starred ? ' on' : '')} title={v.starred ? 'On the calendar. Click to remove.' : 'Not on the calendar. Click to star.'} aria-label={v.starred ? `Unstar ${v.name}` : `Star ${v.name}`} onClick={e => { e.stopPropagation(); star(v) }}>{v.starred ? '★' : '☆'}</button></td>
                     <td className="link">{v.name}</td><td>{v.contact_name || '—'}</td><td>{v.phone || '—'}</td><td className="muted clip">{v.notes}</td>
                     <td className="num">{openJobs.size}</td><td className="num">{lines.filter(l => l.vid === v.id && openIds.has(l.job_id) && !l.vendor_po_id).length || '—'}</td><td className="num">{money(costs[v.id] || 0)}</td>
                   </tr>
                 )
               })}
-              {!vendors.length && <tr><td colSpan="7"><Empty>No vendors yet.</Empty></td></tr>}
+              {!vendors.length && <tr><td colSpan="8"><Empty>No vendors yet.</Empty></td></tr>}
             </tbody>
           </table>
         </div>
@@ -315,6 +323,7 @@ export function SettingsPage() {
       <div className="pagehead"><h1>Settings</h1><div className="spacer" />
         <HelpButton title="Settings help">
           <p>• <b>Company info</b> prints at the top of all paperwork, next to the logo.</p>
+          <p>• <b>Email</b>: starts in <b>test mode</b> (every email goes only to the test address). Turn on live sending once test emails look right. Every email is listed in the sent log.</p>
           <p>• <b>Certificate signature</b> is the owner’s signature printed on every Certificate of Conformance. Draw it with the mouse or a finger, or upload a picture of it.</p>
           <p>• <b>Materials</b> is the list you pick from in the Material box on parts (e.g. 6061). Material prints under the finish on vendor POs and paperwork.</p>
           <p>• <b>Board stages</b> are the colors you pick for a part on the Calendar. Rename them, change the color, or add your own. New and Delivered can be renamed but not deleted.</p>
@@ -339,6 +348,7 @@ export function SettingsPage() {
         </div>
       </div>
       <SignatureCard />
+      <EmailCard />
       <StagesCard />
       <FinishesCard />
       <MaterialsCard />
@@ -708,6 +718,67 @@ function MaterialsCard() {
           </tbody>
         </table>
         <p className="muted small" style={{ marginTop: 10 }}>Renaming a material updates the parts that use it. Removing one only takes it off the list.</p>
+      </div>
+    </div>
+  )
+}
+
+/* Email: test mode / live, test address, message templates, and the log of every email */
+function EmailCard() {
+  const { settings, reload } = useData()
+  const { toast } = useUI()
+  const [testTo, setTestTo] = useState(settings.email_test_to || 'lifinishing@gmail.com')
+  const [poMsg, setPoMsg] = useState(settings.email_po_message || DEFAULT_PO_MESSAGE)
+  const [invMsg, setInvMsg] = useState(settings.email_invoice_message || DEFAULT_INVOICE_MESSAGE)
+  const [log, setLog] = useState(null)
+  const live = !!settings.email_live
+  const loadLog = () => supabase.from('email_log').select('*').order('created_at', { ascending: false }).limit(40).then(({ data }) => setLog(data || []))
+  useEffect(() => { loadLog() }, [])
+  const save = async fields => {
+    try { await api.saveSettings(fields); await reload(); toast('Email settings saved') } catch (e) { toast('Could not save: ' + e.message, 'error') }
+  }
+  const setLive = on => {
+    if (on && !confirm('Turn on LIVE sending?\n\nEmails will go to the real vendor and customer addresses (with a copy to accounting@lifinishing.com).\n\nOnly do this once the lifinishing.com email setup is finished and test emails look right.')) return
+    save({ email_live: on })
+  }
+  const today = new Date().toDateString()
+  const todayCount = (log || []).filter(r => r.status === 'sent' && new Date(r.created_at).toDateString() === today).reduce((n, r) => n + (r.delivered_to || []).length + (r.test_mode ? 0 : 1), 0)
+  return (
+    <div className="card" style={{ maxWidth: 900, marginTop: 16 }}>
+      <div className="cardhead">Email <span className="muted small" style={{ fontWeight: 400, marginLeft: 8 }}>Emailing vendor POs and invoices</span></div>
+      <div style={{ padding: 20 }}>
+        <div className={'emmode ' + (live ? 'live' : 'test')}>
+          <div>
+            <b>{live ? 'LIVE: emails go to the real addresses' : 'TEST MODE: every email goes only to the test address'}</b>
+            <div className="small">{live ? 'A copy of each email goes to accounting@lifinishing.com.' : 'The subject shows who it would have gone to. Nothing reaches a vendor or customer.'}</div>
+          </div>
+          <button className={'btn ' + (live ? 'secondary' : 'primary')} onClick={() => setLive(!live)}>{live ? 'Switch back to test mode' : 'Turn on live sending'}</button>
+        </div>
+        <div className="formgrid" style={{ marginTop: 14 }}>
+          <Field label="Test address" hint="Where test emails go."><div className="withbtn"><input className="plaininput" value={testTo} onChange={e => setTestTo(e.target.value)} /><button className="btn secondary small" disabled={testTo.trim() === (settings.email_test_to || '')} onClick={() => save({ email_test_to: testTo.trim() })}>Save</button></div></Field>
+          <Field label="Sent today"><div style={{ paddingTop: 8 }}>{todayCount} of 100 (free email plan’s daily limit; each To/CC/copy counts)</div></Field>
+          <Field label="Message for vendor POs" full hint="{PO}, {COMPANY} and {PHONE} are filled in automatically."><textarea rows={5} value={poMsg} onChange={e => setPoMsg(e.target.value)} /></Field>
+          <Field label="Message for invoices" full hint="{INVOICE}, {CUSTPO}, {COMPANY} and {PHONE} are filled in automatically."><textarea rows={5} value={invMsg} onChange={e => setInvMsg(e.target.value)} /></Field>
+        </div>
+        <button className="btn primary" style={{ marginTop: 10 }} disabled={poMsg === (settings.email_po_message || DEFAULT_PO_MESSAGE) && invMsg === (settings.email_invoice_message || DEFAULT_INVOICE_MESSAGE)} onClick={() => save({ email_po_message: poMsg, email_invoice_message: invMsg })}>Save messages</button>
+
+        <div className="cardsub" style={{ marginTop: 20, display: 'flex', alignItems: 'center' }}><b>Sent log</b><div className="spacer" /><button className="btn ghost small" onClick={loadLog}>Refresh</button></div>
+        {!log && <div className="muted">Loading…</div>}
+        {log && !log.length && <div className="muted">No emails yet.</div>}
+        {log && log.length > 0 && (
+          <table className="grid emlog">
+            <thead><tr><th>When</th><th>Document</th><th>To</th><th>Status</th><th>By</th></tr></thead>
+            <tbody>{log.map(r => (
+              <tr key={r.id}>
+                <td>{new Date(r.created_at).toLocaleString()}</td>
+                <td>{r.doc_label} · {r.company_name}</td>
+                <td>{[...(r.to_addrs || []), ...(r.cc_addrs || [])].join(', ')}{r.test_mode && <div className="muted small">test → {(r.delivered_to || []).join(', ')}</div>}</td>
+                <td><span className={'emstatus ' + r.status}>{{ holding: 'Waiting (undo time)', sending: 'Sending', sent: 'Sent', cancelled: 'Undone', failed: 'Failed' }[r.status]}</span>{r.error && <div className="small" style={{ color: '#c5221f' }}>{r.error}</div>}</td>
+                <td>{r.sent_by_name || ''}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        )}
       </div>
     </div>
   )

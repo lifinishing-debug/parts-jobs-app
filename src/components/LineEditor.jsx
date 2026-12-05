@@ -3,7 +3,7 @@ import { useData } from '../lib/data'
 import { lineDefaults, finishesFrom } from '../lib/history'
 import { custAmt, vendAmt } from '../lib/calc'
 import { money, num } from '../lib/format'
-import { FinishInput, Icon, PriceInput, Thumb, useUI } from './ui'
+import { FinishInput, Icon, PriceInput, Thumb, useUI, VendorOptions } from './ui'
 import { DueButton } from './DatePicker'
 
 export const blankLine = () => ({
@@ -81,7 +81,7 @@ export default function LineEditor({ lines, setLines, customerId }) {
             <div className="field span2"><label>Vendor</label>
               <select value={l.vendor_id} onChange={e => update(l.key, { vendor_id: e.target.value })}>
                 <option value="">None</option>
-                {vendors.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
+                <VendorOptions vendors={vendors} />
               </select>
             </div>
             <div className="field span2"><label>Vendor Cost</label>

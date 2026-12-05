@@ -4,7 +4,7 @@ import { api, useData } from '../lib/data'
 import { partHistory, partStats, finishesFrom } from '../lib/history'
 import { custAmt } from '../lib/calc'
 import { dateFmt, money, money0, pct, unit } from '../lib/format'
-import { Drawer, Empty, Field, FinishInput, HotTag, Icon, Pill, Stat, Thumb, useUI } from './ui'
+import { Drawer, Empty, Field, FinishInput, HotTag, Icon, Pill, Stat, Thumb, useUI, VendorOptions } from './ui'
 import Photos from './Photos'
 
 const priceCell = l => (l.price_type === 'lot' ? <>Lot <span className="cc">{money(l.customer_price)}</span></> : <span className="cc">{unit(l.customer_price)}</span>)
@@ -171,7 +171,7 @@ export function PartForm({ id, customerId, level, onClose, onSaved }) {
         <Field label="Main vendor">
           <select value={f.usual_partner_id} onChange={set('usual_partner_id')}>
             <option value="">None</option>
-            {vendors.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
+            <VendorOptions vendors={vendors} />
           </select>
         </Field>
         <Field label="Cust Price each" hint="Starting price on new jobs."><input type="number" step="0.001" inputMode="decimal" value={f.customer_price} onChange={set('customer_price')} placeholder="0.00" /></Field>

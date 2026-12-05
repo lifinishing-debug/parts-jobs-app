@@ -121,6 +121,7 @@ export function VendorPanel({ id, level, onClose }) {
       footer={<>
         <button className="btn secondary" onClick={remove}><Icon name="trash" size={16} /> Delete</button>
         <div className="spacer" />
+        <button className={'btn secondary' + (v.starred ? ' staron' : '')} onClick={async () => { try { await api.starVendor(id, !v.starred); await reload(); toast(v.starred ? 'Off the calendar' : 'On the calendar') } catch (e) { toast('Could not save: ' + e.message, 'error') } }} title="Starred vendors get a column on the calendar">{v.starred ? '★ Starred' : '☆ Star'}</button>
         <button className="btn secondary" onClick={() => openPanel({ type: 'vendor-form', id })}><Icon name="edit" size={16} /> Edit</button>
         <button className="btn primary" onClick={() => openPanel({ type: 'vendor-po', vendorId: id })}><Icon name="file" size={16} /> Create PO{waiting.length ? ` (${waiting.length} waiting)` : ''}</button>
       </>}>
@@ -202,6 +203,7 @@ function ContactForm({ kind, id, level, onClose, onSaved }) {
   const keys = ['name', 'contact_name', 'phone', 'address', 'city', 'state', 'zip', 'notes']
   const [f, setF] = useState(Object.fromEntries(keys.map(k => [k, rec?.[k] ?? ''])))
   const [terms, setTerms] = useState(String(rec?.terms_days ?? 30))
+  const [starred, setStarred] = useState(rec ? !!rec.starred : true)
   const [emails, setEmails] = useState(() => { const l = rec ? emailsOf(rec).map(e => ({ email: e.email, label: e.label || '' })) : []; return l.length ? l : [{ email: '', label: '' }] })
   const setEmail = (i, k) => e => setEmails(es => es.map((x, j) => (j === i ? { ...x, [k]: e.target.value } : x)))
   const moveEmail = i => setEmails(es => { const n = [...es]; [n[i - 1], n[i]] = [n[i], n[i - 1]]; return n })
@@ -214,7 +216,7 @@ function ContactForm({ kind, id, level, onClose, onSaved }) {
     setSaving(true)
     try {
       const list = emails.map(e => ({ email: e.email.trim(), label: e.label.trim() })).filter(e => e.email)
-      const saved = await (isCust ? api.saveCustomer : api.saveVendor)(id, { ...f, emails: list, email: list[0]?.email || null, ...(isCust ? { terms_days: Number(terms) } : {}) })
+      const saved = await (isCust ? api.saveCustomer : api.saveVendor)(id, { ...f, emails: list, email: list[0]?.email || null, ...(isCust ? { terms_days: Number(terms) } : { starred }) })
       await data.reload()
       toast(`${saved.name} saved`)
       onClose()
@@ -253,6 +255,11 @@ function ContactForm({ kind, id, level, onClose, onSaved }) {
           <Field label="State"><input value={f.state} onChange={set('state')} maxLength={20} /></Field>
           <Field label="ZIP"><input value={f.zip} onChange={set('zip')} inputMode="numeric" /></Field>
         </div>
+        {!isCust && (
+          <Field label="Calendar" hint="Starred vendors get a column on the calendar and are listed first when picking a vendor.">
+            <label className="check"><input type="checkbox" checked={starred} onChange={e => setStarred(e.target.checked)} /> ★ Starred (show on the calendar)</label>
+          </Field>
+        )}
         {isCust && (
           <Field label="Payment terms" hint="Sets the due date on invoices.">
             <select value={terms} onChange={e => setTerms(e.target.value)}>

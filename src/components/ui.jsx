@@ -187,3 +187,16 @@ export function Confirm({ title, text, yes = 'OK', danger, onYes, onNo }) {
     </div>
   )
 }
+
+/* Vendor choices for a dropdown: starred vendors first, then the rest under a divider */
+export function VendorOptions({ vendors, short }) {
+  const label = v => (short ? v.short_name || v.name : v.name)
+  const fav = vendors.filter(v => v.starred), rest = vendors.filter(v => !v.starred)
+  if (!fav.length || !rest.length) return vendors.map(v => <option key={v.id} value={v.id}>{v.starred ? '★ ' : ''}{label(v)}</option>)
+  return (
+    <>
+      <optgroup label="★ Starred">{fav.map(v => <option key={v.id} value={v.id}>{label(v)}</option>)}</optgroup>
+      <optgroup label="All other vendors">{rest.map(v => <option key={v.id} value={v.id}>{label(v)}</option>)}</optgroup>
+    </>
+  )
+}

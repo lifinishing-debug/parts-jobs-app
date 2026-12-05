@@ -4,7 +4,7 @@ import { api, useData } from '../lib/data'
 import { addDays, dow, isWeekend, longDay, md, occursOn, parse, repeatLabel, repeatOptions, today, weekDays, weekStart } from '../lib/dates'
 import { custDueOf, entryLook, GCOLORS, groupByJob, groupLook, jobLabel, MAINT, PERSONAL, stageLook, STOP, vendDueOf, vendorShort } from '../lib/board'
 import { money0 } from '../lib/format'
-import { Confirm, HelpButton, HotTag, Icon, IssueTag, useUI } from './ui'
+import { Confirm, HelpButton, HotTag, Icon, IssueTag, useUI, VendorOptions } from './ui'
 import DatePickerButton from './DatePicker'
 import SharedNotes, { LiveDot } from './SharedNotes'
 
@@ -264,10 +264,12 @@ export default function Board() {
   // The all-day row is the same height on every day so the slots line up across the week
   const allDayH = Math.max(1, ...days.map(d => allDayOn(d).length)) * 22 + 4
 
-  // Vendors split into a column on each side of the week
-  const half = Math.ceil(vendors.length / 2)
-  const leftVendors = vendors.slice(0, half)
-  const rightVendors = vendors.slice(half)
+  // Vendor columns: starred vendors, plus any other vendor while it has work there.
+  // Split into a column on each side of the week.
+  const calVendors = vendors.filter(v => v.starred || inVendor(v.id).length)
+  const half = Math.ceil(calVendors.length / 2)
+  const leftVendors = calVendors.slice(0, half)
+  const rightVendors = calVendors.slice(half)
   const vendorBox = v => {
     const list = groupByJob(inVendor(v.id))
     return (
@@ -306,6 +308,7 @@ export default function Board() {
           <p>• Click an empty slot (or the + between two) to add a <b>vendor stop</b>, a <b>custom</b> item or a <b>personal</b> item. Pick a color, a repeat, and notes. Click any stop or personal item to edit, recolor, duplicate or delete it.</p>
           <p>• Tick <b>All day</b> (or click the small + under the date) to put a stop or personal item at the top of the day, above the slots. Drag items in or out of that row.</p>
           <p>• <b>Issue</b> works like HOT: click a job and use <b>Mark issue</b> on a part. The job card shows a red ISSUE tag until it’s cleared. The driver and the job page see it too.</p>
+          <p>• Only <b>starred</b> vendors get a column (star them on the Vendors page). Any other vendor shows up while it has work there.</p>
           <p>• Drag a job onto <b>Delivered</b> to mark its parts delivered. A job only moves to <b>Delivered</b> once <b>every</b> part of the job is delivered (even when it’s split into cards for different vendors); then it shows there as one card.</p>
           <p>• The driver sees stops and jobs in slot order, in your colors. He never sees Unassigned, personal items or maintenance reminders.</p>
           <p>• Grey wrench items are maintenance reminders from the Maintenance page.</p>
@@ -528,7 +531,7 @@ function JobPopup({ g, data, poNum, customer, onStage, onStageAll, onHot, onIssu
                   <select value={where} onChange={e => onSend(it, e.target.value)} aria-label={`Move ${partNo(part)} by itself`} title="Move just this part">
                     {where === '' && <option value="">On this day</option>}
                     <option value="pool">Unassigned</option>
-                    {vendors.map(x => <option key={x.id} value={x.id}>{vendorShort(x)}</option>)}
+                    <VendorOptions vendors={vendors} short />
                   </select>
                 )}
                 <button className={'btn small issuebtn2' + (it.line.issue ? ' on' : '')} onClick={() => onIssue(it)}>{it.line.issue ? 'Clear issue' : 'Mark issue'}</button>
@@ -610,7 +613,7 @@ function EntryEditor({ ed, vendors, onSave, onDelete, onDuplicate, onClose }) {
         <div className="grow"><span className="gi"><Icon name="vendors" size={17} /></span>
           <select value={vendorId} onChange={ev => { setVendorId(ev.target.value); setErr('') }} aria-label="Vendor">
             <option value="">Pick a vendor…</option>
-            {vendors.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
+            <VendorOptions vendors={vendors} />
           </select>
         </div>
       )}

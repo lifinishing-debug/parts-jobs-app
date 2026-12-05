@@ -2,7 +2,7 @@ import { partNo } from '../lib/partno'
 import { useState } from 'react'
 import { api, useData } from '../lib/data'
 import { money, nextJobNumber, num } from '../lib/format'
-import { Drawer, Field, FinishInput, Icon, PriceInput, Thumb, useUI } from './ui'
+import { Drawer, Field, FinishInput, Icon, PriceInput, Thumb, useUI, VendorOptions } from './ui'
 import { DueButton } from './DatePicker'
 import { finishesFrom } from '../lib/history'
 import { custAmt, vendAmt } from '../lib/calc'
@@ -166,7 +166,7 @@ export function EditLinePanel({ lineId, level, onClose }) {
           <PriceInput type={f.price_type} onType={set('price_type')} value={f.customer_price} onValue={set('customer_price')} />
         </Field>
         <Field label="Vendor" hint={grouped ? 'Set by the lot on the PO' : po ? `On PO ${po.po_number}` : null}>
-          <select value={f.vendor_id} disabled={grouped} onChange={set('vendor_id')}><option value="">None</option>{vendors.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}</select>
+          <select value={f.vendor_id} disabled={grouped} onChange={set('vendor_id')}><option value="">None</option><VendorOptions vendors={vendors} /></select>
         </Field>
         <Field label="Vendor Cost" hint={grouped ? `Covered by a ${money(lotById[l.vendor_lot_id]?.amount)} lot charge on PO ${po?.po_number || ''} (this line’s share ${money(l.share)}). Change it from the PO.` : null}>
           <PriceInput type={f.cost_type} onType={set('cost_type')} value={f.vendor_price} onValue={set('vendor_price')} groupLabel={grouped ? 'In lot' : null} />

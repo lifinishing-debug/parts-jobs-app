@@ -42,7 +42,7 @@ export function DataProvider({ children }) {
     try {
       const [customers, vendors, parts, jobs, lines, lots, photos, pos, finishes, stages, bitems, bentries, bdays, maint, settingsRows, materials] = await Promise.all([
         fetchAll('customers', `id, name, short_name, notes, terms_days, ${CONTACT}, created_at`),
-        fetchAll('vendors', `id, name, short_name, notes, ${CONTACT}, created_at`),
+        fetchAll('vendors', `id, name, short_name, notes, starred, ${CONTACT}, created_at`),
         fetchAll('parts', 'id, part_number, rev, finish, material, notes, customer_price, vendor_price, usual_partner_id, customer_id, created_at'),
         fetchAll('jobs', 'id, job_number, customer_id, customer_po, partner_id, status, notes, customer_total, vendor_total, due_date, paper_date, invoice_number, created_at, updated_at'),
         fetchAll('job_parts', 'id, job_id, part_id, quantity, customer_price, vendor_price, vendor_id, finish, hot, issue, price_type, cost_type, vendor_lot_id, vendor_po_id, due_date, vendor_due_date, created_at'),
@@ -59,7 +59,8 @@ export function DataProvider({ children }) {
         fetchAll('materials', 'id, name, created_at'),
       ])
       customers.sort((a, b) => a.name.localeCompare(b.name))
-      vendors.sort((a, b) => a.name.localeCompare(b.name))
+      // Starred vendors first (they're the ones on the calendar), then the rest A–Z
+      vendors.sort((a, b) => (b.starred ? 1 : 0) - (a.starred ? 1 : 0) || a.name.localeCompare(b.name))
       parts.sort((a, b) => a.part_number.localeCompare(b.part_number, undefined, { numeric: true }))
       photos.sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
       finishes.sort((a, b) => a.name.localeCompare(b.name))
@@ -160,6 +161,9 @@ export const api = {
     check(await supabase.from('customers').delete().eq('id', id))
   },
 
+  async starVendor(id, starred) {
+    check(await supabase.from('vendors').update({ starred }).eq('id', id))
+  },
   async saveVendor(id, fields) {
     const row = clean(fields)
     return check(id
