@@ -35,7 +35,7 @@ export default function JobsPage({ selectedId, setSelectedId, filter, setFilter 
           <p>• Each line has a <b>Cust</b> due date and a <b>Vend</b> due date. Click either one to pick a date. The vendor due date prints on the vendor PO.</p>
           <p>• Blue numbers are the customer’s price and amount, red numbers are what the vendor charges, green is your margin.</p>
           <p>• <b>Job sheet</b> prints the whole job for the shop: photos, due dates, vendors, PO numbers and prices.</p>
-          <p>• Print lets you choose the date on the invoice, packing list and cert. Printing the invoice marks the job invoiced.</p>
+          <p>• <b>Customer paperwork</b> is the invoice, packing list and cert: email them to the customer, print them, or download PDFs. Emailing, printing or downloading the invoice marks the job invoiced.</p><p>• <b>Job sheet</b> is for the shop only: print or download.</p>
           <p>• New lines also show up in Unassigned on the Calendar.</p>
         </HelpButton>
         <button className="btn primary" onClick={() => openPanel({ type: 'job-form' })}><Icon name="plus" size={16} /> New job</button>
@@ -122,7 +122,7 @@ function JobDetail({ job, onBack }) {
         <div className="acts">
           <button className="btn secondary" onClick={() => openPanel({ type: 'job-form', id: job.id })}><Icon name="edit" size={16} /> Edit</button>
           <button className="btn secondary" title="Print the whole job for the shop" onClick={() => openPanel({ type: 'print', jobId: job.id, sheet: true })}><Icon name="jobs" size={16} /> Job sheet</button>
-          <button className="btn secondary" onClick={() => openPanel({ type: 'print', jobId: job.id })}><Icon name="print" size={16} /> Print</button>
+          <button className="btn secondary" title="Invoice, packing list and certificate: email, print or download" onClick={() => openPanel({ type: 'print', jobId: job.id })}><Icon name="mail" size={16} /> Customer paperwork</button>
           <button className="btn secondary" disabled={!hasVendors} title={hasVendors ? '' : 'Set a vendor on the parts first'} onClick={() => openPanel({ type: 'vendor-po', jobId: job.id })}><Icon name="file" size={16} /> Vendor PO</button>
           {job.status === 'open'
             ? <button className="btn primary" onClick={() => setStatus('invoiced')}>Mark as invoiced</button>
