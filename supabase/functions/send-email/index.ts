@@ -1,4 +1,4 @@
-// send-email: emails a vendor PO or a customer invoice, with the wrong-recipient safeguards
+// send-email: emails a vendor PO, or a job's customer paperwork (invoice, packing list, certificate), with the wrong-recipient safeguards
 // enforced here on the server (the app checks them too, but these can't be skipped):
 //   • only signed-in office accounts can send
 //   • the document must belong to the company it's being sent to (PO → its vendor, invoice → its customer)
@@ -96,9 +96,15 @@ Deno.serve(async req => {
       const { data } = await admin.from('vendors').select('id, name, email, emails').eq('id', po.vendor_id).maybeSingle()
       company = data
     } else if (docType === 'invoice') {
+      // "invoice" = the job's customer paperwork: any of invoice, packing list, certificate
       const { data: job } = await admin.from('jobs').select('id, job_number, invoice_number, customer_id').eq('id', docId).maybeSingle()
       if (!job) return fail('That job wasn’t found.')
-      kind = 'customer'; docLabel = `Invoice ${job.invoice_number || job.job_number}`
+      kind = 'customer'
+      const names: Record<string, string> = { invoice: `Invoice ${job.invoice_number || job.job_number}`, packing: 'Packing list', cert: 'Certificate' }
+      const ds = Array.isArray(body.attachments) ? (body.attachments as { doc?: string }[]).map(a => String(a?.doc || '')) : ['invoice']
+      docLabel = ds.includes('invoice') ? names.invoice : `Job ${job.job_number}`
+      const rest = ds.filter(d => d !== 'invoice').map(d => names[d]).filter(Boolean)
+      if (rest.length) docLabel += ` + ${rest.join(' + ').toLowerCase()}`
       const { data } = await admin.from('customers').select('id, name, email, emails').eq('id', job.customer_id).maybeSingle()
       company = data
     } else return fail('Unknown document.')
@@ -137,11 +143,27 @@ Deno.serve(async req => {
     const subject = live ? subject0 : `[TEST – would have gone to ${company.name}: ${all.join(', ')}] ${subject0}`
     const delivered = live ? all : [testTo]
 
-    // 4. Attachment (the PDF made in the app)
-    const pdf = String(body.pdf_base64 || '')
-    const filename = String(body.filename || `${docLabel}.pdf`).replace(/[^\w .#-]/g, '')
-    if (!pdf || pdf.length < 100) return fail('The PDF is missing.')
-    if (pdf.length > 14_000_000) return fail('The PDF is too large to email.')
+    // 4. Attachments (PDFs made in the app). New form: attachments[{doc, filename, pdf_base64}]; old form: one pdf_base64
+    const allowed = docType === 'po' ? ['po'] : ['invoice', 'packing', 'cert']
+    const raw = Array.isArray(body.attachments)
+      ? (body.attachments as Record<string, unknown>[])
+      : [{ doc: docType === 'po' ? 'po' : 'invoice', filename: body.filename, pdf_base64: body.pdf_base64 }]
+    if (!raw.length) return fail('Nothing is attached. Pick at least one document.')
+    if (raw.length > 4) return fail('Too many attachments.')
+    const files: { filename: string; content: string }[] = []
+    const docs: string[] = []
+    let total = 0
+    for (const a of raw) {
+      const doc = String(a?.doc || '')
+      if (!allowed.includes(doc)) return fail('That document can’t be attached here.')
+      if (docs.includes(doc)) continue
+      const pdf = String(a?.pdf_base64 || '')
+      if (!pdf || pdf.length < 100) return fail('A PDF is missing.')
+      total += pdf.length
+      files.push({ filename: String(a?.filename || `${docLabel}.pdf`).replace(/[^\w .#+-]/g, '').slice(0, 120) || 'document.pdf', content: pdf })
+      docs.push(doc)
+    }
+    if (total > 28_000_000) return fail('The PDFs are too large to email together. Try sending fewer at once, or turn off pictures on the packing list.')
 
     const message = String(body.message || '').slice(0, 5000)
     const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#222;line-height:1.5">${esc(message).replace(/\n/g, '<br>')}</div>`
@@ -151,7 +173,7 @@ Deno.serve(async req => {
     const { data: log, error: logErr } = await admin.from('email_log').insert({
       sent_by: me.id, sent_by_name: me.display_name, doc_type: docType, doc_id: docId, doc_label: docLabel,
       company_kind: kind!, company_id: company.id, company_name: company.name,
-      to_addrs: to, cc_addrs: cc, delivered_to: delivered, subject, test_mode: !live, status: 'holding', send_after: sendAfter,
+      to_addrs: to, cc_addrs: cc, delivered_to: delivered, subject, test_mode: !live, status: 'holding', send_after: sendAfter, docs,
     }).select('id').single()
     if (logErr) throw logErr
 
@@ -162,7 +184,7 @@ Deno.serve(async req => {
       ...(live ? { bcc: [REPLY_TO] } : {}),
       reply_to: live ? REPLY_TO : testTo,
       subject, html,
-      attachments: [{ filename, content: pdf }],
+      attachments: files,
     }
     const job = deliver(log.id, payload)
     // Keep running after we answer, so closing the page doesn't skip or cancel the send

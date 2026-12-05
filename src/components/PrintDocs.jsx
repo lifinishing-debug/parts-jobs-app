@@ -277,14 +277,17 @@ export default function PrintPanel({ jobId, sheet, onClose }) {
     if (pick.invoice) await markInvoiced()
     setTimeout(() => window.print(), 50)
   }
-  const invLabel = `Invoice ${job.invoice_number || invNum.trim() || job.job_number}`
+  const invNo = job.invoice_number || invNum.trim() || job.job_number
+  const custName = (customerById[job.customer_id]?.name || 'customer').replace(/\.+$/, '')
+  const docTitle = k => (k === 'invoice' ? `Invoice ${invNo}` : k === 'packing' ? 'Packing List' : 'Certificate')
+  const fileName = k => `${k === 'invoice' ? `Invoice ${invNo}` : `${docTitle(k)} ${job.job_number}`} - ${custName}.pdf`.replace(/[\\/:*?"<>|]/g, '')
+  const custDocs = ['invoice', 'packing', 'cert'].filter(k => pick[k]) // invoice first in emails
   const download = async () => {
     setDl(true)
     try {
       await prep()
-      const node = document.querySelector('.printdoc[data-doc="invoice"]')
-      await downloadPdf(node, `${invLabel} - ${(customerById[job.customer_id]?.name || 'customer').replace(/\.+$/, '')}.pdf`.replace(/[\\/:*?"<>|]/g, ''))
-      await markInvoiced()
+      for (const k of custDocs) await downloadPdf(document.querySelector(`.printdoc[data-doc="${k}"]`), fileName(k))
+      if (custDocs.includes('invoice')) await markInvoiced()
     } catch (e) { toast('Could not make the PDF: ' + e.message, 'error') }
     setDl(false)
   }
@@ -302,19 +305,19 @@ export default function PrintPanel({ jobId, sheet, onClose }) {
           {pick.packing && <label className="check"><input type="checkbox" checked={packPics} onChange={e => togglePackPics(e.target.checked)} /> Pictures on packing list</label>}
           {pick.invoice && <label className="check">Invoice # <input className="invnum" value={invNum} placeholder={job.job_number} onChange={e => setInvNum(e.target.value)} onBlur={saveInvNum} /></label>}
           <div className="spacer" />
-          {pick.invoice && <SentStatus docType="invoice" docId={job.id} refresh={sentKey} />}
+          {custDocs.length > 0 && <SentStatus docType="invoice" docId={job.id} refresh={sentKey} docs={custDocs} />}
           {pick.invoice && job.status === 'open' && <span className="muted small">Emailing, printing or downloading the invoice marks the job invoiced</span>}
-          {pick.invoice && <button className="btn primary" onClick={async () => { await prep(); setEmailing(true) }}><Icon name="mail" size={16} /> Email invoice</button>}
-          <button className={'btn ' + (pick.invoice ? 'secondary' : 'primary')} disabled={!any} onClick={print}><Icon name="print" size={16} /> Print</button>
-          {pick.invoice && <button className="btn secondary" disabled={dl} onClick={download}><Icon name="download" size={16} /> {dl ? 'Making PDF…' : 'Download invoice PDF'}</button>}
+          {custDocs.length > 0 && <button className="btn primary" onClick={async () => { await prep(); setEmailing(true) }}><Icon name="mail" size={16} /> Email to customer</button>}
+          <button className={'btn ' + (custDocs.length ? 'secondary' : 'primary')} disabled={!any} onClick={print}><Icon name="print" size={16} /> Print</button>
+          {custDocs.length > 0 && <button className="btn secondary" disabled={dl} onClick={download}><Icon name="download" size={16} /> {dl ? 'Making PDF…' : custDocs.length > 1 ? `Download ${custDocs.length} PDFs` : 'Download PDF'}</button>}
           <button className="btn secondary" onClick={onClose}>Close</button>
         </div>
         {emailing && (
-          <EmailWindow docType="invoice" docId={job.id} docLabel={`Invoice ${job.invoice_number || invNum || job.job_number}`}
+          <EmailWindow docType="invoice" docId={job.id} docLabel={`Job ${job.job_number}${job.customer_po ? ` · your PO ${job.customer_po}` : ''}`}
+            attachments={custDocs.map(k => ({ doc: k, title: docTitle(k), filename: fileName(k), getNode: () => document.querySelector(`.printdoc[data-doc="${k}"]`) }))}
             summary={`${jobLines.length} line${jobLines.length === 1 ? '' : 's'} · ${money(jobLines.reduce((t, l) => t + custAmt(l), 0))}`}
             company={customerById[job.customer_id]} vars={{ INVOICE: job.invoice_number || invNum || job.job_number, CUSTPO: job.customer_po || '' }}
-            getNode={() => document.querySelector('.printdoc[data-doc="invoice"]')}
-            onSent={() => { setSentKey(k => k + 1); markInvoiced() }} onClose={() => { setEmailing(false); setSentKey(k => k + 1) }} />
+            onSent={docs => { setSentKey(k => k + 1); if (docs.includes('invoice')) markInvoiced() }} onClose={() => { setEmailing(false); setSentKey(k => k + 1) }} />
         )}
         {pick.sheet && <JobSheet job={job} jobLines={jobLines} date={date} />}
         {chosen.map(d => <CustomerDoc key={d.key} doc={d} job={job} jobLines={jobLines} date={date} photos={packPics} />)}
@@ -448,6 +451,7 @@ export function VendorPoPanel({ jobId, vendorId, poId, onClose }) {
           <PoDoc date={poDateOf(po)} poNum={po.po_number} status={po.status} vendor={vendorById[po.vendor_id]} rows={rows} lot={lot} total={total} settings={settings} partById={partById} mainPhotoByPart={mainPhotoByPart} jobById={jobById} />
           {emailing && (
             <EmailWindow docType="po" docId={po.id} docLabel={`PO ${po.po_number}`}
+              attachments={[{ doc: 'po', title: `PO ${po.po_number}`, filename: `PO ${po.po_number} - ${(settings.company_name || 'Long Island Finishing').replace(/[^\w .-]/g, '')}.pdf`, getNode: () => document.querySelector('.printdoc[data-doc="po"]') }]}
               summary={`${rows.length} part${rows.length === 1 ? '' : 's'} · ${money(total)}`}
               company={vendorById[po.vendor_id]} vars={{ PO: po.po_number }}
               getNode={() => document.querySelector('.printdoc[data-doc="po"]')}

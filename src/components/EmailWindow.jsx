@@ -21,6 +21,7 @@ const domainOf = e => norm(e).split('@')[1] || ''
 const fill = (tpl, vars) => tpl.replace(/\{(\w+)\}/g, (m, k) => (vars[k] ?? m))
 
 export const DEFAULT_PO_MESSAGE = 'Hello,\n\nPlease see the attached purchase order {PO}.\n\nThank you,\n{COMPANY}\n{PHONE}'
+export const DEFAULT_PAPERWORK_MESSAGE = 'Hello,\n\nPlease see the attached {DOCS} for your PO {CUSTPO}.\n\nThank you,\n{COMPANY}\n{PHONE}'
 export const DEFAULT_INVOICE_MESSAGE = 'Hello,\n\nPlease see the attached invoice {INVOICE} for your PO {CUSTPO}.\n\nThank you for your business!\n{COMPANY}\n{PHONE}'
 
 // html2pdf turns the on-screen document into a PDF (loaded only when needed)
@@ -54,24 +55,30 @@ export async function downloadPdf(node, filename) {
   document.body.appendChild(a); a.click(); a.remove()
 }
 
-// "Emailed Dec 5 to …" / "Not sent yet" for one PO or invoice
-export function SentStatus({ docType, docId, refresh = 0 }) {
+// "Emailed Dec 5 to …" / "Not sent yet" for one PO, or for each of a job's papers (invoice, packing, cert)
+const DOC_NAMES = { invoice: 'Invoice', packing: 'Packing list', cert: 'Cert', po: 'PO' }
+export function SentStatus({ docType, docId, refresh = 0, docs }) {
   const [rows, setRows] = useState(null)
   useEffect(() => {
     let off = false
-    supabase.from('email_log').select('created_at, status, to_addrs, cc_addrs, delivered_to, test_mode, doc_type, doc_id')
-      .eq('doc_type', docType).eq('doc_id', docId).order('created_at', { ascending: false }).limit(20)
+    supabase.from('email_log').select('created_at, status, to_addrs, cc_addrs, delivered_to, test_mode, doc_type, doc_id, docs')
+      .eq('doc_type', docType).eq('doc_id', docId).order('created_at', { ascending: false }).limit(30)
       .then(({ data }) => { if (!off) setRows((data || []).filter(r => r.doc_type === docType && r.doc_id === docId)) })
     return () => { off = true }
   }, [docType, docId, refresh])
   if (!rows) return null
   const day = d => new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-  const sent = rows.find(r => r.status === 'sent')
-  const pending = rows.find(r => r.status === 'holding' || r.status === 'sending')
-  if (pending) return <span className="sentstat wait">Sending…</span>
-  if (!sent) return <span className="sentstat none">Not sent yet</span>
-  const who = [...(sent.to_addrs || []), ...(sent.cc_addrs || [])].join(', ')
-  return <span className="sentstat ok" title={sent.test_mode ? `Test mode: went to ${(sent.delivered_to || []).join(', ')}` : ''}>✓ {sent.test_mode ? 'Test email' : 'Emailed'} {day(sent.created_at)} to {who}</span>
+  const has = (r, d) => (r.docs && r.docs.length ? r.docs : [docType === 'po' ? 'po' : 'invoice']).includes(d)
+  const pill = (d, label) => {
+    const pending = rows.find(r => (r.status === 'holding' || r.status === 'sending') && has(r, d))
+    const sent = rows.find(r => r.status === 'sent' && has(r, d))
+    if (pending) return <span key={d} className="sentstat wait">{label ? label + ': ' : ''}Sending…</span>
+    if (!sent) return <span key={d} className="sentstat none">{label ? label + ': not sent' : 'Not sent yet'}</span>
+    const who = [...(sent.to_addrs || []), ...(sent.cc_addrs || [])].join(', ')
+    return <span key={d} className="sentstat ok" title={(sent.test_mode ? `Test mode: went to ${(sent.delivered_to || []).join(', ')}. ` : '') + `To ${who}`}>✓ {label ? `${label} ${sent.test_mode ? 'test-emailed' : 'emailed'}` : (sent.test_mode ? 'Test email' : 'Emailed')} {day(sent.created_at)}{label ? '' : ` to ${who}`}</span>
+  }
+  if (!docs) return pill(docType === 'po' ? 'po' : 'invoice', '')
+  return <span className="sentstats">{docs.map(d => pill(d, DOC_NAMES[d]))}</span>
 }
 
 async function callSend(body) {
@@ -85,8 +92,15 @@ async function callSend(body) {
   return data
 }
 
-export default function EmailWindow({ docType, docId, docLabel, summary, company, getNode, vars, onClose, onSent }) {
+// attachments: [{ doc, title, filename, getNode }]. Without it, one PDF from getNode/docLabel (vendor PO).
+const nice = list => list.length < 2 ? (list[0] || '') : list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1]
+export default function EmailWindow({ docType, docId, docLabel, summary, company, getNode, vars, onClose, onSent, attachments }) {
   const { settings, customers, vendors } = useData()
+  const atts = attachments || [{ doc: docType === 'po' ? 'po' : 'invoice', title: docLabel, filename: `${docLabel}.pdf`, getNode }]
+  const [use, setUse] = useState(() => atts.map(a => a.doc))
+  const chosen = atts.filter(a => use.includes(a.doc))
+  const lower = a => (a.doc === 'invoice' || a.doc === 'po' ? a.title : a.title.toLowerCase())
+  const what = nice(chosen.map(lower))
   const kind = docType === 'po' ? 'vendor' : 'customer'
   const saved = emailsOf(company || {}).map(e => ({ ...e, email: norm(e.email) })).filter(e => e.email)
   const [to, setTo] = useState(saved[0]?.email ? [saved[0].email] : [])
@@ -95,10 +109,25 @@ export default function EmailWindow({ docType, docId, docLabel, summary, company
   const [extras, setExtras] = useState([]) // typed-in addresses (go in CC)
   const tpl = docType === 'po' ? (settings.email_po_message || DEFAULT_PO_MESSAGE) : (settings.email_invoice_message || DEFAULT_INVOICE_MESSAGE)
   const allVars = { COMPANY: settings.company_name || 'Long Island Finishing', PHONE: settings.phone || '', ...vars }
-  const [subject, setSubject] = useState(docType === 'po'
+  const autoSubject = () => docType === 'po'
     ? `Purchase Order ${vars.PO} from ${allVars.COMPANY}`
-    : `Invoice ${vars.INVOICE}${vars.CUSTPO ? ` for your PO ${vars.CUSTPO}` : ''} from ${allVars.COMPANY}`)
-  const [message, setMessage] = useState(fill(tpl, allVars))
+    : `${what.charAt(0).toUpperCase() + what.slice(1)}${vars.CUSTPO ? ` for your PO ${vars.CUSTPO}` : ''} from ${allVars.COMPANY}`
+  const autoMessage = () => {
+    if (docType === 'po') return fill(tpl, allVars)
+    const hasInv = chosen.some(a => a.doc === 'invoice')
+    const others = chosen.filter(a => a.doc !== 'invoice').map(lower)
+    if (hasInv && !others.length) return fill(tpl, allVars)
+    if (hasInv) return fill(tpl, allVars).replace(/\n\n(Thank you)/, `\n\nAlso attached: ${nice(others)}.\n\n$1`)
+    return fill(DEFAULT_PAPERWORK_MESSAGE, { ...allVars, DOCS: what })
+  }
+  const [subject, setSubject] = useState(autoSubject)
+  const [message, setMessage] = useState(autoMessage)
+  const [edited, setEdited] = useState({ s: false, m: false })
+  // Re-word the subject/message when attachments are ticked on/off (unless typed over)
+  useEffect(() => {
+    if (!edited.s) setSubject(autoSubject())
+    if (!edited.m) setMessage(autoMessage())
+  }, [use.join()]) // eslint-disable-line react-hooks/exhaustive-deps
   const [step, setStep] = useState('compose') // compose → confirm → holding → done
   const [checked, setChecked] = useState(false)
   const [busy, setBusy] = useState('')
@@ -150,14 +179,19 @@ export default function EmailWindow({ docType, docId, docLabel, summary, company
   const send = async () => {
     setErr(''); setBusy('Making the PDF…')
     try {
-      const node = getNode()
-      if (!node) throw new Error('The document isn’t on screen. Close this and open the document again.')
-      const pdf = await makePdf(node, `${docLabel}.pdf`)
+      if (!chosen.length) throw new Error('Pick at least one document to attach.')
+      const files = []
+      for (const a of chosen) {
+        const node = a.getNode()
+        if (!node) throw new Error(`The ${a.title.toLowerCase()} isn’t on screen. Close this and open the paperwork again.`)
+        if (chosen.length > 1) setBusy(`Making ${a.title.toLowerCase()} PDF…`)
+        files.push({ doc: a.doc, filename: a.filename, pdf_base64: await makePdf(node, a.filename) })
+      }
       setBusy('Sending…')
       const out = await callSend({
         action: 'send', doc_type: docType, doc_id: docId, company_id: company.id,
         to, cc: [...cc.filter(e => !to.includes(e)), ...extras], subject, message,
-        pdf_base64: pdf, filename: `${docLabel} - ${(settings.company_name || 'Long Island Finishing').replace(/[^\w .-]/g, '')}.pdf`,
+        attachments: files,
         ok_extra: notSaved.length > 0 && checked,
       })
       setHeld(out); setStep('holding')
@@ -178,7 +212,7 @@ export default function EmailWindow({ docType, docId, docLabel, summary, company
       setLeft(s)
       if (s === 0) {
         const { data } = await supabase.from('email_log').select('status, error').eq('id', held.id).maybeSingle()
-        if (data && ['sent', 'failed', 'cancelled'].includes(data.status)) { setResult(data); setStep('done'); clearInterval(t); if (data.status === 'sent') onSent?.() }
+        if (data && ['sent', 'failed', 'cancelled'].includes(data.status)) { setResult(data); setStep('done'); clearInterval(t); if (data.status === 'sent') onSent?.(chosen.map(a => a.doc)) }
       }
     }, 1000)
     return () => clearInterval(t)
@@ -199,7 +233,7 @@ export default function EmailWindow({ docType, docId, docLabel, summary, company
 
         {step === 'compose' && <>
           <div className="emhead">
-            <span className="emkind">Email {docType === 'po' ? 'purchase order' : 'invoice'} to {kind}</span>
+            <span className="emkind">Email {docType === 'po' ? 'purchase order' : 'paperwork'} to {kind}</span>
             <div className="emcompany">{company.name}</div>
             <div className="muted small">{docLabel}{summary ? ` · ${summary}` : ''}</div>
           </div>
@@ -224,16 +258,21 @@ export default function EmailWindow({ docType, docId, docLabel, summary, company
             <button className="btn secondary small" disabled={!extraInput.trim()} onClick={addExtra}>Add</button>
           </div>
           <div className="emlbl">Subject</div>
-          <input className="eminput" value={subject} onChange={e => setSubject(e.target.value)} />
+          <input className="eminput" value={subject} onChange={e => { setSubject(e.target.value); setEdited(x => ({ ...x, s: true })) }} />
           <div className="emlbl">Message</div>
-          <textarea className="eminput" rows={7} value={message} onChange={e => setMessage(e.target.value)} />
-          <div className="emattach"><Icon name="file" size={16} /> {docLabel}.pdf (made from the document on screen)</div>
+          <textarea className="eminput" rows={7} value={message} onChange={e => { setMessage(e.target.value); setEdited(x => ({ ...x, m: true })) }} />
+          {atts.length > 1 ? <>
+            <div className="emlbl">Attach (each is its own PDF, made from the paperwork on screen)</div>
+            <div className="ematts">{atts.map(a => (
+              <label key={a.doc} className={'ematt' + (use.includes(a.doc) ? ' on' : '')}><input type="checkbox" checked={use.includes(a.doc)} onChange={() => setUse(u => (u.includes(a.doc) ? u.filter(x => x !== a.doc) : [...u, a.doc]))} /> <Icon name="file" size={15} /> {a.filename}</label>
+            ))}</div>
+          </> : <div className="emattach"><Icon name="file" size={16} /> {atts[0].filename} (made from the document on screen)</div>}
           {blocked.length > 0 && <div className="emwarn bad">Blocked: {blocked.map(e => `${e} is saved on ${elsewhere.get(e)}`).join('; ')}.</div>}
           {history.length > 0 && <div className="emhist"><b>Emailed before:</b> {history.slice(0, 3).map(h => `${new Date(h.created_at).toLocaleString()} → ${(h.to_addrs || []).join(', ')} (${h.status}${h.test_mode ? ', test' : ''})`).join(' · ')}</div>}
           {err && <div className="emwarn bad">{err}</div>}
           <div className="embtns">
             <button className="btn secondary" onClick={onClose}>Cancel</button>
-            <button className="btn primary" disabled={!to.length || blocked.length > 0} onClick={() => { setErr(''); setChecked(false); setStep('confirm') }}>Review before sending</button>
+            <button className="btn primary" disabled={!to.length || !chosen.length || blocked.length > 0} onClick={() => { setErr(''); setChecked(false); setStep('confirm') }}>Review before sending</button>
           </div>
         </>}
 
@@ -241,12 +280,12 @@ export default function EmailWindow({ docType, docId, docLabel, summary, company
           <div className="emconfirm">
             <div className="emkind">You are about to email</div>
             <div className="emcompany big">{company.name}</div>
-            <div className="emdoc">{docLabel}{summary ? ` · ${summary}` : ''}</div>
+            <div className="emdoc">{docType === 'po' ? docLabel : what.charAt(0).toUpperCase() + what.slice(1)}{summary ? ` · ${summary}` : ''}</div>
             <table className="emtable"><tbody>
               <tr><th>To</th><td>{to.join(', ')}</td></tr>
               {[...cc.filter(e => !to.includes(e)), ...extras].length > 0 && <tr><th>CC</th><td>{[...cc.filter(e => !to.includes(e)), ...extras].join(', ')}</td></tr>}
               <tr><th>Subject</th><td>{subject}</td></tr>
-              <tr><th>Attached</th><td>{docLabel}.pdf</td></tr>
+              <tr><th>Attached</th><td>{chosen.map(a => a.filename).join(', ')}</td></tr>
               {test && <tr><th>Test mode</th><td>Goes only to <b>{settings.email_test_to || 'lifinishing@gmail.com'}</b></td></tr>}
             </tbody></table>
           </div>

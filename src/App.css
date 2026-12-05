@@ -1115,3 +1115,8 @@ td.oncal input{width:18px;height:18px;cursor:pointer}
 .sentstat.wait{background:#e8f0fe;color:#1967d2}
 .madenote{margin:10px auto 0;max-width:8.5in;background:#e6f4ea;color:#137333;border-radius:10px;padding:10px 14px;font-size:14px}
 @media print{.madenote,.sentstat{display:none!important}}
+
+.sentstats{display:inline-flex;gap:6px;flex-wrap:wrap}
+.ematts{display:flex;flex-direction:column;gap:6px}
+.ematt{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid #dadce0;border-radius:8px;cursor:pointer;font-size:14px}
+.ematt.on{border-color:#1e8e3e;background:#f1f8f3}
