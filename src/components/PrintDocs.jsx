@@ -1,4 +1,4 @@
-import EmailWindow from './EmailWindow'
+import EmailWindow, { downloadPdf, SentStatus } from './EmailWindow'
 import { partNo } from '../lib/partno'
 import { useState } from 'react'
 import { api, useData } from '../lib/data'
@@ -244,6 +244,8 @@ export default function PrintPanel({ jobId, sheet, onClose }) {
   const [date, setDate] = useState(job?.paper_date || today())
   const [invNum, setInvNum] = useState(job?.invoice_number || '')
   const [emailing, setEmailing] = useState(false)
+  const [sentKey, setSentKey] = useState(0)
+  const [dl, setDl] = useState(false)
   const [packPics, setPackPics] = useState(() => { try { return localStorage.getItem('packPics') === '1' } catch { return false } })
   const togglePackPics = v => { setPackPics(v); try { localStorage.setItem('packPics', v ? '1' : '0') } catch { /* private mode */ } }
   if (!job) return null
@@ -260,22 +262,38 @@ export default function PrintPanel({ jobId, sheet, onClose }) {
     setDate(v)
     try { await api.setPaperDate(job.id, v); await reload() } catch (e) { toast('Could not save the date: ' + e.message, 'error') }
   }
-  const print = async () => {
+  // Printing, downloading or emailing the invoice marks the job as invoiced (Reopen on the job undoes it)
+  const markInvoiced = async () => {
+    if (job.status !== 'open') return
+    try { await api.setJobStatus(job.id, 'invoiced'); await reload(); toast(`Job ${job.job_number} marked as invoiced`) }
+    catch (e) { toast('Could not mark invoiced: ' + e.message, 'error') }
+  }
+  const prep = async () => {
     await saveInvNum()
     if (job.paper_date !== date) { try { await api.setPaperDate(job.id, date) } catch { /* the date still prints */ } }
-    // Printing the invoice marks the job as invoiced (Reopen on the job undoes it)
-    if (pick.invoice && job.status === 'open') {
-      try { await api.setJobStatus(job.id, 'invoiced'); await reload(); toast(`Job ${job.job_number} marked as invoiced`) }
-      catch (e) { toast('Could not mark invoiced: ' + e.message, 'error') }
-    }
+  }
+  const print = async () => {
+    await prep()
+    if (pick.invoice) await markInvoiced()
     setTimeout(() => window.print(), 50)
+  }
+  const invLabel = `Invoice ${job.invoice_number || invNum.trim() || job.job_number}`
+  const download = async () => {
+    setDl(true)
+    try {
+      await prep()
+      const node = document.querySelector('.printdoc[data-doc="invoice"]')
+      await downloadPdf(node, `${invLabel} - ${(customerById[job.customer_id]?.name || 'customer').replace(/\.+$/, '')}.pdf`.replace(/[\\/:*?"<>|]/g, ''))
+      await markInvoiced()
+    } catch (e) { toast('Could not make the PDF: ' + e.message, 'error') }
+    setDl(false)
   }
 
   return (
     <div className="overlay printoverlay" style={{ zIndex: 60 }}>
       <div className="printwrap">
         <div className="printtools">
-          <b style={{ marginRight: 8 }}>Print job {job.job_number}</b>
+          <b style={{ marginRight: 8 }}>Paperwork for job {job.job_number}</b>
           <label className="check"><input type="checkbox" checked={pick.sheet} onChange={e => setPick({ ...pick, sheet: e.target.checked })} /> Job sheet</label>
           {DOCS.map(d => (
             <label key={d.key} className="check"><input type="checkbox" checked={pick[d.key]} onChange={e => setPick({ ...pick, [d.key]: e.target.checked })} /> {d.title}</label>
@@ -284,16 +302,19 @@ export default function PrintPanel({ jobId, sheet, onClose }) {
           {pick.packing && <label className="check"><input type="checkbox" checked={packPics} onChange={e => togglePackPics(e.target.checked)} /> Pictures on packing list</label>}
           {pick.invoice && <label className="check">Invoice # <input className="invnum" value={invNum} placeholder={job.job_number} onChange={e => setInvNum(e.target.value)} onBlur={saveInvNum} /></label>}
           <div className="spacer" />
-          {pick.invoice && job.status === 'open' && <span className="muted small">Printing marks the job invoiced</span>}
-          {pick.invoice && <button className="btn secondary" onClick={async () => { await saveInvNum(); setEmailing(true) }}><Icon name="mail" size={16} /> Email invoice</button>}
-          <button className="btn primary" disabled={!any} onClick={print}><Icon name="print" size={16} /> Print</button>
+          {pick.invoice && <SentStatus docType="invoice" docId={job.id} refresh={sentKey} />}
+          {pick.invoice && job.status === 'open' && <span className="muted small">Emailing, printing or downloading the invoice marks the job invoiced</span>}
+          {pick.invoice && <button className="btn primary" onClick={async () => { await prep(); setEmailing(true) }}><Icon name="mail" size={16} /> Email invoice</button>}
+          <button className={'btn ' + (pick.invoice ? 'secondary' : 'primary')} disabled={!any} onClick={print}><Icon name="print" size={16} /> Print</button>
+          {pick.invoice && <button className="btn secondary" disabled={dl} onClick={download}><Icon name="download" size={16} /> {dl ? 'Making PDF…' : 'Download invoice PDF'}</button>}
           <button className="btn secondary" onClick={onClose}>Close</button>
         </div>
         {emailing && (
           <EmailWindow docType="invoice" docId={job.id} docLabel={`Invoice ${job.invoice_number || invNum || job.job_number}`}
             summary={`${jobLines.length} line${jobLines.length === 1 ? '' : 's'} · ${money(jobLines.reduce((t, l) => t + custAmt(l), 0))}`}
             company={customerById[job.customer_id]} vars={{ INVOICE: job.invoice_number || invNum || job.job_number, CUSTPO: job.customer_po || '' }}
-            getNode={() => document.querySelector('.printdoc[data-doc="invoice"]')} onClose={() => setEmailing(false)} />
+            getNode={() => document.querySelector('.printdoc[data-doc="invoice"]')}
+            onSent={() => { setSentKey(k => k + 1); markInvoiced() }} onClose={() => { setEmailing(false); setSentKey(k => k + 1) }} />
         )}
         {pick.sheet && <JobSheet job={job} jobLines={jobLines} date={date} />}
         {chosen.map(d => <CustomerDoc key={d.key} doc={d} job={job} jobLines={jobLines} date={date} photos={packPics} />)}
@@ -348,6 +369,9 @@ function PoDoc({ poNum, vendor, rows, lot, total, settings, partById, status, da
 */
 export function VendorPoPanel({ jobId, vendorId, poId, onClose }) {
   const [emailing, setEmailing] = useState(false)
+  const [sentKey, setSentKey] = useState(0)
+  const [dl, setDl] = useState(false)
+  const [justMade, setJustMade] = useState(false)
   const data = useData()
   const { jobs, jobById, lines, lots, vendors, vendorById, partById, customerById, mainPhotoByPart, pos, settings, reload } = data
   const { toast } = useUI()
@@ -395,11 +419,18 @@ export function VendorPoPanel({ jobId, vendorId, poId, onClose }) {
             <b>PO {po.po_number}</b> <span className="muted">· {vendorById[po.vendor_id]?.name} · made {dateFmt(po.created_at)}</span>
             <label className="check">PO date <input type="date" value={poDateOf(po)} onChange={e => changePoDate(e.target.value)} /></label>
             {po.status === 'void' && <span className="voidtag">VOID</span>}
+            {po.status !== 'void' && <SentStatus docType="po" docId={po.id} refresh={sentKey} />}
             <div className="spacer" />
             {lot && po.status !== 'void' && !editLot && <button className="btn secondary" onClick={() => setEditLot({ amount: lot.amount, note: lot.note || '' })}>Edit lot charge</button>}
             {po.status !== 'void' && <button className="btn secondary" onClick={voidIt}>Void PO</button>}
-            {po.status !== 'void' && <button className="btn secondary" onClick={() => setEmailing(true)}><Icon name="mail" size={16} /> Email PO</button>}
-            <button className="btn primary" onClick={() => window.print()}><Icon name="print" size={16} /> Print</button>
+            {po.status !== 'void' && <button className="btn primary" onClick={() => setEmailing(true)}><Icon name="mail" size={16} /> Email PO</button>}
+            <button className={'btn ' + (po.status === 'void' ? 'primary' : 'secondary')} onClick={() => window.print()}><Icon name="print" size={16} /> Print</button>
+            <button className="btn secondary" disabled={dl} onClick={async () => {
+              setDl(true)
+              try { await downloadPdf(document.querySelector('.printdoc[data-doc="po"]'), `PO ${po.po_number} - ${(vendorById[po.vendor_id]?.name || 'vendor').replace(/\.+$/, '')}.pdf`.replace(/[\\/:*?"<>|]/g, '')) }
+              catch (e) { toast('Could not make the PDF: ' + e.message, 'error') }
+              setDl(false)
+            }}><Icon name="download" size={16} /> {dl ? 'Making PDF…' : 'Download PDF'}</button>
             <button className="btn secondary" onClick={onClose}>Close</button>
           </div>
           {editLot && (
@@ -412,13 +443,15 @@ export function VendorPoPanel({ jobId, vendorId, poId, onClose }) {
               <span className="muted small">Each job’s share updates automatically.</span>
             </div>
           )}
+          {justMade && po.status !== 'void' && <div className="madenote">✓ PO {po.po_number} is saved. Email it, print it, or download it. You can also close this and come back to it later from the vendor’s POs tab.</div>}
           {lot && <LotShares rows={rows} lot={lot} jobById={jobById} />}
           <PoDoc date={poDateOf(po)} poNum={po.po_number} status={po.status} vendor={vendorById[po.vendor_id]} rows={rows} lot={lot} total={total} settings={settings} partById={partById} mainPhotoByPart={mainPhotoByPart} jobById={jobById} />
           {emailing && (
             <EmailWindow docType="po" docId={po.id} docLabel={`PO ${po.po_number}`}
               summary={`${rows.length} part${rows.length === 1 ? '' : 's'} · ${money(total)}`}
               company={vendorById[po.vendor_id]} vars={{ PO: po.po_number }}
-              getNode={() => document.querySelector('.printdoc[data-doc="po"]')} onClose={() => setEmailing(false)} />
+              getNode={() => document.querySelector('.printdoc[data-doc="po"]')}
+              onSent={() => setSentKey(k => k + 1)} onClose={() => { setEmailing(false); setSentKey(k => k + 1) }} />
           )}
         </div>
       </div>
@@ -449,8 +482,8 @@ export function VendorPoPanel({ jobId, vendorId, poId, onClose }) {
       const po = await api.createPo({ vendorId: vid, lineIds: chosen.map(l => l.id), lot: lot ? { amount: lot.amount, note: lotNote } : null, total, snapshot, poDate: newPoDate })
       await reload()
       toast(`PO ${po.po_number} created`)
+      setJustMade(true)
       setViewId(po.id)
-      setTimeout(() => window.print(), 150)
     } catch (e) { toast('Could not create PO: ' + e.message, 'error') }
     setBusy(false)
   }
@@ -466,7 +499,7 @@ export function VendorPoPanel({ jobId, vendorId, poId, onClose }) {
           <label className="check">PO date <input type="date" value={newPoDate} onChange={e => e.target.value && setNewPoDate(e.target.value)} /></label>
           <label className="check"><input type="checkbox" checked={withInvoiced} onChange={e => setWithInvoiced(e.target.checked)} /> Include invoiced jobs</label>
           <div className="spacer" />
-          <button className="btn primary" disabled={!chosen.length || busy || (lotOn && lotAmt === '')} onClick={create}><Icon name="print" size={16} /> {busy ? 'Creating…' : `Create PO & print (${chosen.length})`}</button>
+          <button className="btn primary" disabled={!chosen.length || busy || (lotOn && lotAmt === '')} onClick={create}><Icon name="file" size={16} /> {busy ? 'Creating…' : `Create PO (${chosen.length})`}</button>
           <button className="btn secondary" onClick={onClose}>Close</button>
         </div>
 

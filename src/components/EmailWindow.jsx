@@ -33,7 +33,7 @@ const loadPdfLib = () => pdfLib || (pdfLib = new Promise((resolve, reject) => {
   s.onerror = () => { pdfLib = null; reject(new Error('Could not load the PDF maker. Check the internet connection.')) }
   document.head.appendChild(s)
 }))
-async function makePdf(node, filename, landscape = false) {
+export async function makePdf(node, filename, landscape = false) {
   const html2pdf = await loadPdfLib()
   const uri = await html2pdf().set({
     margin: [8, 8, 8, 8], filename,
@@ -43,6 +43,35 @@ async function makePdf(node, filename, landscape = false) {
     pagebreak: { mode: ['css', 'legacy'] },
   }).from(node).outputPdf('datauristring')
   return uri.split(',')[1]
+}
+
+// Save the on-screen document as a PDF file on this computer/phone
+export async function downloadPdf(node, filename) {
+  const b64 = await makePdf(node, filename)
+  const a = document.createElement('a')
+  a.href = 'data:application/pdf;base64,' + b64
+  a.download = filename
+  document.body.appendChild(a); a.click(); a.remove()
+}
+
+// "Emailed Dec 5 to …" / "Not sent yet" for one PO or invoice
+export function SentStatus({ docType, docId, refresh = 0 }) {
+  const [rows, setRows] = useState(null)
+  useEffect(() => {
+    let off = false
+    supabase.from('email_log').select('created_at, status, to_addrs, cc_addrs, delivered_to, test_mode, doc_type, doc_id')
+      .eq('doc_type', docType).eq('doc_id', docId).order('created_at', { ascending: false }).limit(20)
+      .then(({ data }) => { if (!off) setRows((data || []).filter(r => r.doc_type === docType && r.doc_id === docId)) })
+    return () => { off = true }
+  }, [docType, docId, refresh])
+  if (!rows) return null
+  const day = d => new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+  const sent = rows.find(r => r.status === 'sent')
+  const pending = rows.find(r => r.status === 'holding' || r.status === 'sending')
+  if (pending) return <span className="sentstat wait">Sending…</span>
+  if (!sent) return <span className="sentstat none">Not sent yet</span>
+  const who = [...(sent.to_addrs || []), ...(sent.cc_addrs || [])].join(', ')
+  return <span className="sentstat ok" title={sent.test_mode ? `Test mode: went to ${(sent.delivered_to || []).join(', ')}` : ''}>✓ {sent.test_mode ? 'Test email' : 'Emailed'} {day(sent.created_at)} to {who}</span>
 }
 
 async function callSend(body) {
@@ -56,7 +85,7 @@ async function callSend(body) {
   return data
 }
 
-export default function EmailWindow({ docType, docId, docLabel, summary, company, getNode, vars, onClose }) {
+export default function EmailWindow({ docType, docId, docLabel, summary, company, getNode, vars, onClose, onSent }) {
   const { settings, customers, vendors } = useData()
   const kind = docType === 'po' ? 'vendor' : 'customer'
   const saved = emailsOf(company || {}).map(e => ({ ...e, email: norm(e.email) })).filter(e => e.email)
@@ -149,7 +178,7 @@ export default function EmailWindow({ docType, docId, docLabel, summary, company
       setLeft(s)
       if (s === 0) {
         const { data } = await supabase.from('email_log').select('status, error').eq('id', held.id).maybeSingle()
-        if (data && ['sent', 'failed', 'cancelled'].includes(data.status)) { setResult(data); setStep('done'); clearInterval(t) }
+        if (data && ['sent', 'failed', 'cancelled'].includes(data.status)) { setResult(data); setStep('done'); clearInterval(t); if (data.status === 'sent') onSent?.() }
       }
     }, 1000)
     return () => clearInterval(t)
