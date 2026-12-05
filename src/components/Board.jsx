@@ -308,7 +308,7 @@ export default function Board() {
           <p>• Click an empty slot (or the + between two) to add a <b>vendor stop</b>, a <b>custom</b> item or a <b>personal</b> item. Pick a color, a repeat, and notes. Click any stop or personal item to edit, recolor, duplicate or delete it.</p>
           <p>• Tick <b>All day</b> (or click the small + under the date) to put a stop or personal item at the top of the day, above the slots. Drag items in or out of that row.</p>
           <p>• <b>Issue</b> works like HOT: click a job and use <b>Mark issue</b> on a part. The job card shows a red ISSUE tag until it’s cleared. The driver and the job page see it too.</p>
-          <p>• Only <b>starred</b> vendors get a column (star them on the Vendors page). Any other vendor shows up while it has work there.</p>
+          <p>• Only vendors ticked <b>On calendar</b> get a column (tick them on the Vendors page). Any other vendor shows up while it has work there.</p>
           <p>• Drag a job onto <b>Delivered</b> to mark its parts delivered. A job only moves to <b>Delivered</b> once <b>every</b> part of the job is delivered (even when it’s split into cards for different vendors); then it shows there as one card.</p>
           <p>• The driver sees stops and jobs in slot order, in your colors. He never sees Unassigned, personal items or maintenance reminders.</p>
           <p>• Grey wrench items are maintenance reminders from the Maintenance page.</p>

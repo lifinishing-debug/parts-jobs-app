@@ -184,18 +184,18 @@ export function VendorsPage() {
   const costs = vendorCosts(openIds, lines)
   return (
     <>
-      <div className="pagehead"><h1>Vendors</h1><div className="spacer" /><HelpButton title="Vendors help"><p>• Click a vendor to see the parts waiting for them and their POs.</p><p>• Create PO lets you pick lines from several jobs, even different customers, onto one PO.</p><p>• A vendor can have several emails. The first one in the list prints on the PO.</p><p>• <b>★ Star</b> the vendors you use: only starred vendors get a column on the calendar, and they’re listed first when you pick a vendor anywhere in the app. Other vendors still show on the calendar while they have work there.</p></HelpButton><button className="btn primary" onClick={() => openPanel({ type: 'vendor-form' })}><Icon name="plus" size={16} /> New vendor</button></div>
+      <div className="pagehead"><h1>Vendors</h1><div className="spacer" /><HelpButton title="Vendors help"><p>• Click a vendor to see the parts waiting for them and their POs.</p><p>• Create PO lets you pick lines from several jobs, even different customers, onto one PO.</p><p>• A vendor can have several emails. The first one in the list prints on the PO.</p><p>• Tick <b>On calendar</b> for the vendors you use: only those get a column on the calendar, and they’re listed first when you pick a vendor anywhere in the app. Other vendors still show on the calendar while they have work there.</p></HelpButton><button className="btn primary" onClick={() => openPanel({ type: 'vendor-form' })}><Icon name="plus" size={16} /> New vendor</button></div>
       <div className="card">
-        <div className="listtools"><input placeholder="Search vendors" value={q} onChange={e => setQ(e.target.value)} /><label className="check"><input type="checkbox" checked={onlyStarred} onChange={e => setOnlyStarred(e.target.checked)} /> Starred only</label></div>
+        <div className="listtools"><input placeholder="Search vendors" value={q} onChange={e => setQ(e.target.value)} /><label className="check"><input type="checkbox" checked={onlyStarred} onChange={e => setOnlyStarred(e.target.checked)} /> On calendar only</label></div>
         <div className="tablewrap">
           <table className="grid">
-            <thead><tr><th style={{ width: 44 }} title="Starred vendors get a column on the calendar">★</th><th>Vendor</th><th>Contact</th><th>Phone</th><th>Notes</th><th className="num">Open jobs</th><th className="num">Lines not on a PO</th><th className="num">Cost on open jobs</th></tr></thead>
+            <thead><tr><th style={{ width: 92 }} title="These vendors get a column on the calendar">On calendar</th><th>Vendor</th><th>Contact</th><th>Phone</th><th>Notes</th><th className="num">Open jobs</th><th className="num">Lines not on a PO</th><th className="num">Cost on open jobs</th></tr></thead>
             <tbody>
               {vendors.filter(v => (!onlyStarred || v.starred) && matches(q, v.name, v.contact_name, v.notes, v.city)).map(v => {
                 const openJobs = new Set(lines.filter(l => l.vid === v.id && openIds.has(l.job_id)).map(l => l.job_id))
                 return (
                   <tr key={v.id} className="click" onClick={() => openPanel({ type: 'vendor', id: v.id })}>
-                    <td><button className={'starbtn' + (v.starred ? ' on' : '')} title={v.starred ? 'On the calendar. Click to remove.' : 'Not on the calendar. Click to star.'} aria-label={v.starred ? `Unstar ${v.name}` : `Star ${v.name}`} onClick={e => { e.stopPropagation(); star(v) }}>{v.starred ? '★' : '☆'}</button></td>
+                    <td className="oncal" onClick={e => e.stopPropagation()}><input type="checkbox" checked={!!v.starred} title={v.starred ? 'On the calendar. Untick to remove.' : 'Not on the calendar. Tick to add.'} aria-label={`${v.name} on calendar`} onChange={() => star(v)} /></td>
                     <td className="link">{v.name}</td><td>{v.contact_name || '—'}</td><td>{v.phone || '—'}</td><td className="muted clip">{v.notes}</td>
                     <td className="num">{openJobs.size}</td><td className="num">{lines.filter(l => l.vid === v.id && openIds.has(l.job_id) && !l.vendor_po_id).length || '—'}</td><td className="num">{money(costs[v.id] || 0)}</td>
                   </tr>

@@ -121,7 +121,7 @@ export function VendorPanel({ id, level, onClose }) {
       footer={<>
         <button className="btn secondary" onClick={remove}><Icon name="trash" size={16} /> Delete</button>
         <div className="spacer" />
-        <button className={'btn secondary' + (v.starred ? ' staron' : '')} onClick={async () => { try { await api.starVendor(id, !v.starred); await reload(); toast(v.starred ? 'Off the calendar' : 'On the calendar') } catch (e) { toast('Could not save: ' + e.message, 'error') } }} title="Starred vendors get a column on the calendar">{v.starred ? '★ Starred' : '☆ Star'}</button>
+        <label className="btn secondary oncalcheck" title="These vendors get a column on the calendar"><input type="checkbox" checked={!!v.starred} onChange={async () => { try { await api.starVendor(id, !v.starred); await reload(); toast(v.starred ? 'Off the calendar' : 'On the calendar') } catch (e) { toast('Could not save: ' + e.message, 'error') } }} /> On calendar</label>
         <button className="btn secondary" onClick={() => openPanel({ type: 'vendor-form', id })}><Icon name="edit" size={16} /> Edit</button>
         <button className="btn primary" onClick={() => openPanel({ type: 'vendor-po', vendorId: id })}><Icon name="file" size={16} /> Create PO{waiting.length ? ` (${waiting.length} waiting)` : ''}</button>
       </>}>
@@ -256,8 +256,8 @@ function ContactForm({ kind, id, level, onClose, onSaved }) {
           <Field label="ZIP"><input value={f.zip} onChange={set('zip')} inputMode="numeric" /></Field>
         </div>
         {!isCust && (
-          <Field label="Calendar" hint="Starred vendors get a column on the calendar and are listed first when picking a vendor.">
-            <label className="check"><input type="checkbox" checked={starred} onChange={e => setStarred(e.target.checked)} /> ★ Starred (show on the calendar)</label>
+          <Field label="Calendar" hint="These vendors get a column on the calendar and are listed first when picking a vendor.">
+            <label className="check"><input type="checkbox" checked={starred} onChange={e => setStarred(e.target.checked)} /> On calendar</label>
           </Field>
         )}
         {isCust && (
