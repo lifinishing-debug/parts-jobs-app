@@ -42,6 +42,16 @@ export default function App() {
   return <AuthProvider><Gate /></AuthProvider>
 }
 
+/* A phone or foldable: touch screen, no mouse, and not bigger than a small tablet.
+   (A Pixel Fold opened up is about 840 px wide and Chrome there asks for desktop sites,
+   so screen width alone isn't enough.) */
+function isPhoneLike() {
+  const mq = q => window.matchMedia?.(q).matches
+  const touchOnly = mq('(pointer: coarse)') && !mq('(any-pointer: fine)')
+  const small = Math.min(window.screen?.width || 9999, window.screen?.height || 9999) <= 900
+  return touchOnly && small
+}
+
 /* If the full desktop page is shown again on a phone (e.g. the Back button restores it from the
    browser's cache), send the phone to the phone version unless "Desktop site" was chosen. */
 function PhoneGuard() {
@@ -49,8 +59,7 @@ function PhoneGuard() {
     const check = () => {
       let preferDesktop = false
       try { preferDesktop = localStorage.getItem('preferDesktop') === '1' } catch { /* private mode */ }
-      const phone = window.matchMedia?.('(max-width: 700px)').matches && window.matchMedia?.('(pointer: coarse)').matches
-      if (phone && !preferDesktop) window.location.replace('/m')
+      if (isPhoneLike() && !preferDesktop) window.location.replace('/m')
     }
     window.addEventListener('pageshow', check)
     return () => window.removeEventListener('pageshow', check)
@@ -74,8 +83,7 @@ function Gate() {
   if (path === '/m') { try { localStorage.removeItem('preferDesktop') } catch { /* private mode */ } return <DataProvider><UIContext.Provider value={DRIVER_UI}><OfficeMobile /></UIContext.Provider></DataProvider> }
   let preferDesktop = false
   try { preferDesktop = localStorage.getItem('preferDesktop') === '1' } catch { /* private mode */ }
-  const phone = window.matchMedia?.('(max-width: 700px)').matches && window.matchMedia?.('(pointer: coarse)').matches
-  if (phone && !preferDesktop && path === '') { window.location.replace('/m'); return null }
+  if (isPhoneLike() && !preferDesktop && path === '') { window.location.replace('/m'); return null }
   return <DataProvider><PhoneGuard /><Shell /></DataProvider>
 }
 
