@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { cleanName, useAuth, userAdmin } from '../lib/auth'
 import { Icon } from './ui'
 
-const ROLE_LABEL = { office: 'Office: everything', field: 'Driver and photos pages' }
+const ROLE_LABEL = { office: 'Office: everything', field: 'Driver and photos pages', driver: 'Driver page only' }
 
 function AuthFrame({ title, sub, children }) {
   return (
@@ -170,7 +170,7 @@ export function AccountButton({ here, compact }) {
   if (!profile) return null
   const first = profile.display_name.split(' ')[0]
   const pages = [['office', '/?desktop=1', here === 'mobile' ? 'Desktop site' : 'Office'], ['mobile', '/m', 'Phone version'], ['driver', '/driver', 'Driver page'], ['photos', '/photos', 'Photos page']]
-    .filter(([k]) => k !== here && (profile.role === 'office' || (k !== 'office' && k !== 'mobile')))
+    .filter(([k]) => k !== here && (profile.role === 'office' || (k !== 'office' && k !== 'mobile' && !(profile.role === 'driver' && k === 'photos'))))
   return (
     <span className="acctwrap">
       <button className={'acctbtn' + (compact ? ' compact' : '')} onClick={() => setOpen(o => !o)} aria-expanded={open} aria-label={`Signed in as ${profile.display_name}`}>
@@ -221,6 +221,7 @@ export function UsersCard() {
                   <select value={u.role} onChange={e => update(u, { role: e.target.value })} aria-label={`What ${u.display_name} can use`}>
                     <option value="office">Office: everything</option>
                     <option value="field">Driver and photos</option>
+                    <option value="driver">Driver only</option>
                   </select>
                 </td>
                 <td>{u.active ? 'On' : 'Turned off'}</td>
@@ -268,6 +269,7 @@ function AddUser({ onClose, onDone }) {
         <label htmlFor="au-role">Can use</label>
         <select id="au-role" value={role} onChange={e => setRole(e.target.value)}>
           <option value="field">Driver and photos pages</option>
+          <option value="driver">Driver page only</option>
           <option value="office">Office: everything</option>
         </select>
         <label htmlFor="au-pw">Password <small>(at least 8 characters; give it to them, they can change it)</small></label>

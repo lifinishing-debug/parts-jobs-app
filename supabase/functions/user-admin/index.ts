@@ -24,7 +24,7 @@ const DOMAIN = 'login.lifinishing.com'
 const cleanName = (s: unknown) => String(s ?? '').trim().toLowerCase().replace(/\s+/g, '.')
 const validName = (u: string) => /^[a-z0-9._-]{2,30}$/.test(u)
 const validPw = (p: unknown) => typeof p === 'string' && p.length >= 8 && p.length <= 72
-const ROLES = ['office', 'field']
+const ROLES = ['office', 'field', 'driver'] // field = driver + photos pages; driver = driver page only
 
 async function caller(req: Request) {
   const token = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '')
@@ -127,7 +127,7 @@ Deno.serve(async req => {
         patch.role = body.role
       }
       if (body.active !== undefined) patch.active = !!body.active
-      const losesOffice = cur.role === 'office' && cur.active && (patch.role === 'field' || patch.active === false)
+      const losesOffice = cur.role === 'office' && cur.active && ((patch.role !== undefined && patch.role !== 'office') || patch.active === false)
       if (losesOffice && (await activeOfficeCount(id)) === 0) return fail('There must always be at least one office account that is turned on.')
       const { data, error } = await admin.from('profiles').update(patch).eq('id', id).select().single()
       if (error) throw error

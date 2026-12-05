@@ -74,6 +74,8 @@ function Gate() {
   if (!ready) return <div className="authpage"><div className="loading">Loading…</div></div>
   if (!session) return setupNeeded ? <SetupScreen /> : <LoginScreen />
   if (!profile || !profile.active) return <NoAccess />
+  // Driver-only accounts: always the driver page
+  if (profile.role === 'driver' && path !== '/driver') { window.location.replace('/driver'); return null }
   if (path === '/driver') return <DataProvider><UIContext.Provider value={DRIVER_UI}><Driver /></UIContext.Provider></DataProvider>
   if (path === '/photos') return <DataProvider><UIContext.Provider value={DRIVER_UI}><PhotoHelper /></UIContext.Provider></DataProvider>
   if (profile.role !== 'office') return <FieldHome />

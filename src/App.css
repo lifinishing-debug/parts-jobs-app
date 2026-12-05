@@ -1120,3 +1120,24 @@ td.oncal input{width:18px;height:18px;cursor:pointer}
 .ematts{display:flex;flex-direction:column;gap:6px}
 .ematt{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid #dadce0;border-radius:8px;cursor:pointer;font-size:14px}
 .ematt.on{border-color:#1e8e3e;background:#f1f8f3}
+
+/* Notes: changed by the other side */
+.notesbtn.notesnew{background:#fbbc04;border-color:#e8a600;color:#202124;font-weight:700;animation:notespulse 1.6s ease-in-out infinite}
+@keyframes notespulse{0%,100%{box-shadow:0 0 0 0 rgba(251,188,4,.7)}50%{box-shadow:0 0 0 7px rgba(251,188,4,0)}}
+@media (prefers-reduced-motion:reduce){.notesbtn.notesnew{animation:none}}
+.notespop{position:fixed;right:18px;bottom:18px;z-index:91;width:340px;max-width:calc(100vw - 24px);background:#fff8e1;border:2px solid #fbbc04;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.22);padding:12px 14px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.notespoptop{display:flex;align-items:center;gap:8px;width:100%}
+.notespoptop b{flex:1}
+.notespopx{border:0;background:none;font-size:16px;cursor:pointer;color:#5f6368;padding:2px 6px}
+.notespopline{font-size:14px;background:#fff;border-radius:6px;padding:6px 8px;width:100%;box-sizing:border-box;white-space:pre-wrap;word-break:break-word}
+.notespopline.removed{text-decoration:line-through;color:#c5221f}
+@media (max-width:700px){.notespop{left:12px;right:12px;bottom:auto;top:12px;width:auto}}
+.noteschanges{margin-top:10px;border:1px solid #f9d77e;background:#fffdf5;border-radius:8px;padding:8px 10px}
+.noteschghead{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.noteschghead b{flex:1;font-size:14px}
+.noteschglist{max-height:180px;overflow:auto;font-size:14px;line-height:1.45}
+.nchg{padding:2px 6px;border-radius:4px;white-space:pre-wrap;word-break:break-word}
+.nchg.same{color:#80868b}
+.nchg.added{background:#fef3c7}
+.nchg.removed{background:#fde8e7;color:#c5221f;text-decoration:line-through}
+.nchgtag{display:inline-block;font-size:11px;font-weight:700;text-decoration:none;margin-right:6px;padding:0 5px;border-radius:4px;background:rgba(0,0,0,.08)}
