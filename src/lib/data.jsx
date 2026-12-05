@@ -236,7 +236,14 @@ export const api = {
     try { await joinExistingCard(jobId, res.data || []) } catch { /* the line still lands in Unassigned */ }
   },
   async updateLine(id, fields) {
-    check(await supabase.from('job_parts').update(fields).eq('id', id))
+    let before = null
+    if ('vendor_id' in fields) before = (await supabase.from('job_parts').select('vendor_id').eq('id', id).maybeSingle()).data
+    const res = await supabase.from('job_parts').update(fields).eq('id', id).select('id, job_id, vendor_id')
+    check(res)
+    // Switched to another vendor: join that vendor's card for this job, if it's already on the calendar
+    if (before && (before.vendor_id || null) !== (fields.vendor_id || null) && res.data?.[0]) {
+      try { await joinExistingCard(res.data[0].job_id, [res.data[0]]) } catch { /* stays where it was */ }
+    }
   },
   async deleteLine(id) {
     check(await supabase.from('job_parts').delete().eq('id', id))

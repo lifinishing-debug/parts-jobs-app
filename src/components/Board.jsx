@@ -333,8 +333,18 @@ export default function Board() {
           {days.map(day => {
             const n = slotCount(day)
             const grid = Array.from({ length: n }, () => null)
-            dayGroups(day).forEach(g => { if (g.slot != null && g.slot < n) grid[g.slot] = { kind: 'group', g } })
-            baseEntries(day).forEach(e => { if (e.slot < n) grid[e.slot] = { kind: 'entry', e } })
+            // Two things saved in the same slot (e.g. a part switched to another vendor kept its spot):
+            // show the second one in the next free slot instead of hiding it
+            const put = (x, want) => {
+              let i = Math.max(0, want ?? 0)
+              while (i < grid.length && grid[i]) i++
+              while (grid.length <= i) grid.push(null)
+              grid[i] = x
+            }
+            ;[...dayGroups(day).filter(g => g.slot != null).map(g => ({ x: { kind: 'group', g }, s: g.slot })),
+              ...baseEntries(day).map(e => ({ x: { kind: 'entry', e }, s: e.slot }))]
+              .sort((a, b) => a.s - b.s)
+              .forEach(({ x, s }) => put(x, s))
             const extras = [
               ...entries.filter(e => e.day !== day && e.repeat && !isAllDay(e) && occursOn(e, day)).map(e => ({ kind: 'entry', e, repeatOf: true, want: e.slot })),
               ...maintOn(day).map(m => ({ kind: 'maint', m, want: 0 })),
