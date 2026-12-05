@@ -175,7 +175,6 @@ export function VendorsPage() {
   const { vendors, lines, jobs, reload } = useData()
   const { openPanel, toast } = useUI()
   const [q, setQ] = useState('')
-  const [onlyStarred, setOnlyStarred] = useState(false)
   const star = async v => {
     try { await api.starVendor(v.id, !v.starred); await reload(); toast(v.starred ? `${v.name} is off the calendar` : `${v.name} is on the calendar`) }
     catch (e) { toast('Could not save: ' + e.message, 'error') }
@@ -186,12 +185,12 @@ export function VendorsPage() {
     <>
       <div className="pagehead"><h1>Vendors</h1><div className="spacer" /><HelpButton title="Vendors help"><p>• Click a vendor to see the parts waiting for them and their POs.</p><p>• Create PO lets you pick lines from several jobs, even different customers, onto one PO.</p><p>• A vendor can have several emails. The first one in the list prints on the PO.</p><p>• Tick <b>On calendar</b> for the vendors you use: only those get a column on the calendar, and they’re listed first when you pick a vendor anywhere in the app. Other vendors still show on the calendar while they have work there.</p></HelpButton><button className="btn primary" onClick={() => openPanel({ type: 'vendor-form' })}><Icon name="plus" size={16} /> New vendor</button></div>
       <div className="card">
-        <div className="listtools"><input placeholder="Search vendors" value={q} onChange={e => setQ(e.target.value)} /><label className="check"><input type="checkbox" checked={onlyStarred} onChange={e => setOnlyStarred(e.target.checked)} /> On calendar only</label></div>
+        <div className="listtools"><input placeholder="Search vendors" value={q} onChange={e => setQ(e.target.value)} /></div>
         <div className="tablewrap">
           <table className="grid">
             <thead><tr><th style={{ width: 92 }} title="These vendors get a column on the calendar">On calendar</th><th>Vendor</th><th>Contact</th><th>Phone</th><th>Notes</th><th className="num">Open jobs</th><th className="num">Lines not on a PO</th><th className="num">Cost on open jobs</th></tr></thead>
             <tbody>
-              {vendors.filter(v => (!onlyStarred || v.starred) && matches(q, v.name, v.contact_name, v.notes, v.city)).map(v => {
+              {vendors.filter(v => matches(q, v.name, v.contact_name, v.notes, v.city)).map(v => {
                 const openJobs = new Set(lines.filter(l => l.vid === v.id && openIds.has(l.job_id)).map(l => l.job_id))
                 return (
                   <tr key={v.id} className="click" onClick={() => openPanel({ type: 'vendor', id: v.id })}>

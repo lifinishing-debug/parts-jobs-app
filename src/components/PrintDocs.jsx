@@ -281,7 +281,14 @@ export default function PrintPanel({ jobId, sheet, onClose }) {
   const custName = (customerById[job.customer_id]?.name || 'customer').replace(/\.+$/, '')
   const docTitle = k => (k === 'invoice' ? `Invoice ${invNo}` : k === 'packing' ? 'Packing List' : 'Certificate')
   const fileName = k => `${k === 'invoice' ? `Invoice ${invNo}` : `${docTitle(k)} ${job.job_number}`} - ${custName}.pdf`.replace(/[\\/:*?"<>|]/g, '')
-  const custDocs = ['invoice', 'packing', 'cert'].filter(k => pick[k]) // invoice first in emails
+  const custDocs = sheet ? [] : ['invoice', 'packing', 'cert'].filter(k => pick[k]) // invoice first in emails
+  // The job sheet is shop-only: print or download, never email
+  const downloadSheet = async () => {
+    setDl(true)
+    try { await downloadPdf(document.querySelector('.printdoc.jobsheet2'), `Job sheet ${job.job_number} - ${custName}.pdf`.replace(/[\\/:*?"<>|]/g, ''), true) }
+    catch (e) { toast('Could not make the PDF: ' + e.message, 'error') }
+    setDl(false)
+  }
   const download = async () => {
     setDl(true)
     try {
@@ -296,8 +303,16 @@ export default function PrintPanel({ jobId, sheet, onClose }) {
     <div className="overlay printoverlay" style={{ zIndex: 60 }}>
       <div className="printwrap">
         <div className="printtools">
+          {sheet ? <>
+          <b style={{ marginRight: 8 }}>Job sheet for job {job.job_number}</b>
+          <label className="check">Date <input type="date" value={date} onChange={e => changeDate(e.target.value)} /></label>
+          <div className="spacer" />
+          <span className="muted small">For the shop only. It can’t be emailed from the app.</span>
+          <button className="btn primary" onClick={print}><Icon name="print" size={16} /> Print</button>
+          <button className="btn secondary" disabled={dl} onClick={downloadSheet}><Icon name="download" size={16} /> {dl ? 'Making PDF…' : 'Download PDF'}</button>
+          <button className="btn secondary" onClick={onClose}>Close</button>
+          </> : <>
           <b style={{ marginRight: 8 }}>Paperwork for job {job.job_number}</b>
-          <label className="check"><input type="checkbox" checked={pick.sheet} onChange={e => setPick({ ...pick, sheet: e.target.checked })} /> Job sheet</label>
           {DOCS.map(d => (
             <label key={d.key} className="check"><input type="checkbox" checked={pick[d.key]} onChange={e => setPick({ ...pick, [d.key]: e.target.checked })} /> {d.title}</label>
           ))}
@@ -311,16 +326,17 @@ export default function PrintPanel({ jobId, sheet, onClose }) {
           <button className={'btn ' + (custDocs.length ? 'secondary' : 'primary')} disabled={!any} onClick={print}><Icon name="print" size={16} /> Print</button>
           {custDocs.length > 0 && <button className="btn secondary" disabled={dl} onClick={download}><Icon name="download" size={16} /> {dl ? 'Making PDF…' : custDocs.length > 1 ? `Download ${custDocs.length} PDFs` : 'Download PDF'}</button>}
           <button className="btn secondary" onClick={onClose}>Close</button>
+          </>}
         </div>
-        {emailing && (
+        {emailing && !sheet && (
           <EmailWindow docType="invoice" docId={job.id} docLabel={`Job ${job.job_number}${job.customer_po ? ` · your PO ${job.customer_po}` : ''}`}
             attachments={custDocs.map(k => ({ doc: k, title: docTitle(k), filename: fileName(k), getNode: () => document.querySelector(`.printdoc[data-doc="${k}"]`) }))}
             summary={`${jobLines.length} line${jobLines.length === 1 ? '' : 's'} · ${money(jobLines.reduce((t, l) => t + custAmt(l), 0))}`}
             company={customerById[job.customer_id]} vars={{ INVOICE: job.invoice_number || invNum || job.job_number, CUSTPO: job.customer_po || '' }}
             onSent={docs => { setSentKey(k => k + 1); if (docs.includes('invoice')) markInvoiced() }} onClose={() => { setEmailing(false); setSentKey(k => k + 1) }} />
         )}
-        {pick.sheet && <JobSheet job={job} jobLines={jobLines} date={date} />}
-        {chosen.map(d => <CustomerDoc key={d.key} doc={d} job={job} jobLines={jobLines} date={date} photos={packPics} />)}
+        {sheet && <JobSheet job={job} jobLines={jobLines} date={date} />}
+        {!sheet && chosen.map(d => <CustomerDoc key={d.key} doc={d} job={job} jobLines={jobLines} date={date} photos={packPics} />)}
       </div>
     </div>
   )

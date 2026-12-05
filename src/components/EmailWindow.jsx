@@ -47,8 +47,8 @@ export async function makePdf(node, filename, landscape = false) {
 }
 
 // Save the on-screen document as a PDF file on this computer/phone
-export async function downloadPdf(node, filename) {
-  const b64 = await makePdf(node, filename)
+export async function downloadPdf(node, filename, landscape = false) {
+  const b64 = await makePdf(node, filename, landscape)
   const a = document.createElement('a')
   a.href = 'data:application/pdf;base64,' + b64
   a.download = filename
